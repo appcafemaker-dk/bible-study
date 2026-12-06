@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2D1E4F">
+<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.github.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>활동지 배포 도구</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--m:#3E2A6B;--md:#2D1E4F;--ml:#EDE7F7;--gold:#C99A1B;--ok:#2E8B57;--bad:#D64550;--ink:#1F2A30;--mute:#586A72;--line:#DCE3E6}
+html{font-size:17px;-webkit-text-size-adjust:100%}
+body{margin:0;background:#F4F6F7;color:var(--ink);line-height:1.6;word-break:keep-all;overflow-wrap:break-word;
+ font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic","Segoe UI",Roboto,sans-serif}
+header{background:var(--md);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 22px) 18px 20px;border-bottom:5px solid var(--gold)}
+header small{color:#F6D77A;font-weight:800}
+h1{margin:2px 0 2px;font-size:1.55rem;line-height:1.3}
+header p{margin:0;opacity:.9;font-size:.95rem}
+main{max-width:680px;margin:0 auto;padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 40px)}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px}
+.card.off{opacity:.45;pointer-events:none}
+.card h2{margin:0 0 4px;font-size:1.15rem}
+.sub{margin:0 0 10px;color:var(--mute);font-size:.92rem}
+label{display:block;font-weight:800;margin:12px 0 4px;font-size:.95rem}
+input[type=text],input[type=password]{width:100%;font:inherit;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink);-webkit-appearance:none;appearance:none}
+input:focus{outline:3px solid var(--gold);outline-offset:1px;border-color:var(--m)}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;grid-gap:8px;gap:8px}
+@media (max-width:520px){.row3{grid-template-columns:1fr}}
+.chk{display:-webkit-flex;display:flex;-webkit-align-items:flex-start;align-items:flex-start;font-weight:600;margin:10px 0 0}
+.chk input{width:22px;height:22px;margin:3px 10px 0 0;-webkit-flex:none;flex:none}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.btn{min-height:50px;border-radius:999px;border:2px solid var(--m);background:#fff;color:var(--md);font-weight:800;padding:0 20px;margin:12px 8px 0 0}
+.btn.pri{background:var(--m);color:#fff;box-shadow:0 3px 0 var(--md)}
+.btn[disabled]{opacity:.38;cursor:default;box-shadow:none}
+.link{background:none;border:0;color:var(--m);text-decoration:underline;font-weight:700;padding:8px 0}
+.msg{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:.95rem;background:#F4F6F7}
+.msg.ok{background:#E5F5EC;color:#1d6b40}.msg.bad{background:#FDECEC;color:#9c2a35}.msg.warn{background:#FFF4D2;color:#6b4a00}
+.kv{display:grid;grid-template-columns:7.5em 1fr;grid-gap:2px 8px;gap:2px 8px;margin:6px 0;font-size:.95rem}
+.kv b{color:var(--mute);font-weight:700}
+.target{border:3px solid var(--m);border-radius:14px;padding:12px;background:var(--ml);margin:8px 0}
+.target .big{font-size:1.2rem;font-weight:800;word-break:break-all}
+.drop{border:2.5px dashed var(--m);border-radius:14px;padding:18px;text-align:center;background:#FBF9FE;font-weight:700;color:var(--md)}
+.drop.hot{background:var(--ml)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);grid-gap:8px;gap:8px;margin:10px 0}
+.stat{border:1.5px solid var(--line);border-radius:12px;padding:8px;text-align:center;font-size:.9rem}
+.stat b{display:block;font-size:1.4rem}
+.stat.new b{color:var(--ok)}.stat.chg b{color:#B85C10}.stat.same b{color:var(--mute)}
+ul.files{list-style:none;margin:6px 0 0;padding:0;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+ul.files li{display:-webkit-flex;display:flex;padding:5px 10px;font-size:.88rem;border-bottom:1px solid #EEF2F4;word-break:break-all}
+ul.files li:last-child{border-bottom:0}
+.tg{-webkit-flex:none;flex:none;width:3.6em;font-weight:800}
+.tg.new{color:var(--ok)}.tg.chg{color:#B85C10}.tg.same{color:var(--mute)}.tg.del{color:var(--bad)}
+.bar{height:10px;border-radius:6px;background:var(--ml);overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--m),var(--gold));transition:width .3s}
+details{margin:8px 0}summary{cursor:pointer;font-weight:800;padding:6px 0}
+ol,ul.help{margin:6px 0;padding-left:1.2em;font-size:.93rem}
+code{background:#EEF2F4;border-radius:6px;padding:1px 6px;font-size:.88em;word-break:break-all}
+a{color:var(--m);font-weight:700}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><small>에스더 성경공부</small><h1>활동지 배포 도구</h1><p>압축 파일을 고르면 올릴 위치를 보여 주고, 확인하면 GitHub에 자동으로 올립니다.</p></header>
+<main>
+
+<section class="card" id="c1">
+  <h2>1. 올릴 곳과 열쇠(토큰)</h2>
+  <p class="sub">터미널이나 bat 파일은 필요 없어요. 이 화면에서 모두 할 수 있어요.</p>
+  <div class="row3">
+    <div><label for="owner">계정</label><input type="text" id="owner" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div><label for="repo">저장소</label><input type="text" id="repo" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div><label for="branch">브랜치</label><input type="text" id="branch" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  </div>
+  <label for="token">GitHub 토큰 <span style="font-weight:500;color:var(--mute)">(이 저장소 하나에만 쓰기 권한)</span></label>
+  <input type="password" id="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_...">
+  <label class="chk"><input type="checkbox" id="remember"><span>이 기기에 토큰 기억하기 <small style="color:var(--mute)">(내 개인 기기에서만 체크하세요)</small></span></label>
+  <button class="btn pri" id="connect" type="button">연결 확인</button><button class="link" id="forget" type="button">저장된 토큰 지우기</button>
+  <div id="m1" class="msg hide" role="status"></div>
+  <details><summary>토큰 만드는 방법 (처음 한 번)</summary>
+    <ol>
+      <li>GitHub 로그인 → 오른쪽 위 내 사진 → <b>Settings</b> → 맨 아래 <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b></li>
+      <li>이름: <code>배포도구</code>, 만료일: 30~90일로 설정</li>
+      <li><b>Repository access</b> → <b>Only select repositories</b> → <code>bible-study</code> 하나만 선택</li>
+      <li><b>Permissions → Repository permissions</b>에서 <b>Contents: Read and write</b>, <b>Workflows: Read and write</b>(설정 파일 갱신용), <b>Actions: Read</b>(배포 진행 상황 보기용)로 지정</li>
+      <li><b>Generate token</b> → 나온 글자(<code>github_pat_…</code>)를 복사해 위 칸에 붙여넣기. 화면 이름은 GitHub 사정으로 바뀔 수 있어요.</li>
+    </ol>
+  </details>
+</section>
+
+<section class="card off" id="c2">
+  <h2>2. 올릴 위치 확인</h2>
+  <p class="sub">아래 위치가 맞는지 꼭 확인하세요.</p>
+  <div id="target"></div>
+</section>
+
+<section class="card off" id="c3">
+  <h2>3. 압축 파일(zip) 고르기</h2>
+  <p class="sub">전달받은 <code>bible-study-site.zip</code>처럼 저장소 내용이 든 zip을 고르세요. 서버로 보내지 않고 이 기기 안에서 풀어요.</p>
+  <label class="drop" id="drop" for="zip" style="margin:0">여기에 zip 파일을 끌어놓거나 눌러서 고르기</label>
+  <input type="file" id="zip" accept=".zip,application/zip" class="hide">
+  <div id="m3" class="msg hide" role="status"></div>
+  <div id="preview" class="hide">
+    <div class="stats"><div class="stat new"><b id="nNew">0</b>새 파일</div><div class="stat chg"><b id="nChg">0</b>바뀐 파일</div><div class="stat same"><b id="nSame">0</b>동일</div></div>
+    <div id="rootOpt" class="hide"></div>
+    <details open><summary>파일 목록</summary><ul class="files" id="flist"></ul></details>
+    <details id="skipBox" class="hide"><summary id="skipSum"></summary><ul class="files" id="skiplist"></ul></details>
+    <label class="chk" id="delRow" style="margin-top:6px"><input type="checkbox" id="del"><span>zip에 없는 저장소 파일도 삭제하기 <small style="color:var(--bad)">(주의: 설정 파일이 zip에 없으면 같이 지워져요)</small></span></label>
+  </div>
+</section>
+
+<section class="card off" id="c4">
+  <h2>4. 확인 후 올리기</h2>
+  <p class="sub">한 번의 커밋으로 올라가고, 이어서 GitHub Actions가 자동으로 배포해요.</p>
+  <label for="cmsg">커밋 메시지</label><input type="text" id="cmsg" autocomplete="off">
+  <div class="target" id="target2"></div>
+  <label class="chk"><input type="checkbox" id="sure"><span>위 위치(계정·저장소·브랜치)가 맞는지 확인했어요</span></label>
+  <button class="btn pri" id="go" type="button" disabled>업로드</button>
+  <div class="bar hide" id="bar"><i id="barI"></i></div>
+  <div id="m4" class="msg hide" role="status"></div>
+</section>
+
+<section class="card hide" id="c5">
+  <h2>5. 배포 진행 상황</h2>
+  <div id="done"></div>
+</section>
+
+</main>
+<script>
+(function(){
+'use strict';
+var DEFAULTS = { owner: 'appcafemaker-dk', repo: 'bible-study', branch: 'main' };
+var API = 'https://api.github.com';
+var TOKEN_KEY = 'esther-deploy-token';
+var KNOWN_TOP = ['chapters', 'engine', 'tests', 'tools', '.github', 'docs', 'src', 'public', 'dist'];
+var JUNK = [/(^|\/)__MACOSX\//, /(^|\/)\.DS_Store$/, /(^|\/)Thumbs\.db$/, /(^|\/)desktop\.ini$/i, /(^|\/)node_modules\//, /(^|\/)\.git\//, /(^|\/)__pycache__\//, /\.pyc$/, /(^|\/)dist\//, /(^|\/)out\//, /~\$/];
+
+var $ = function(id){ return document.getElementById(id); };
+function el(tag, attrs){ var e = document.createElement(tag); if (attrs) for (var k in attrs){ if (k === 'text') e.textContent = attrs[k]; else if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); } for (var i = 2; i < arguments.length; i++){ var c = arguments[i]; if (c == null) continue; e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); } return e; }
+function clear(n){ while (n.firstChild) n.removeChild(n.firstChild); }
+function show(n, on){ n.classList[on ? 'remove' : 'add']('hide'); }
+function say(id, text, kind){ var m = $(id); if (!text){ show(m, false); return; } m.className = 'msg' + (kind ? ' ' + kind : ''); m.textContent = text; show(m, true); }
+function enable(id, on){ $(id).classList[on ? 'remove' : 'add']('off'); }
+
+/* ================= base64 / sha1 / crc32 ================= */
+function b64(bytes){ var s = '', ch = 0x8000; for (var i = 0; i < bytes.length; i += ch) s += String.fromCharCode.apply(null, bytes.subarray(i, i + ch)); return btoa(s); }
+function sha1(bytes){
+  function rol(n, s){ return (n << s) | (n >>> (32 - s)); }
+  var len = bytes.length, pad = ((len + 8) >> 6) + 1, words = new Uint32Array(pad * 16), i;
+  for (i = 0; i < len; i++) words[i >> 2] |= bytes[i] << (24 - (i & 3) * 8);
+  words[len >> 2] |= 0x80 << (24 - (len & 3) * 8);
+  words[pad * 16 - 1] = len * 8; words[pad * 16 - 2] = Math.floor(len / 0x20000000);
+  var h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0, w = new Uint32Array(80);
+  for (var b = 0; b < pad; b++){
+    for (i = 0; i < 16; i++) w[i] = words[b * 16 + i];
+    for (i = 16; i < 80; i++) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    var a = h0, bb = h1, c = h2, d = h3, e = h4, f, k, t;
+    for (i = 0; i < 80; i++){
+      if (i < 20){ f = (bb & c) | (~bb & d); k = 0x5A827999; } else if (i < 40){ f = bb ^ c ^ d; k = 0x6ED9EBA1; }
+      else if (i < 60){ f = (bb & c) | (bb & d) | (c & d); k = 0x8F1BBCDC; } else { f = bb ^ c ^ d; k = 0xCA62C1D6; }
+      t = (rol(a, 5) + f + e + k + w[i]) >>> 0; e = d; d = c; c = rol(bb, 30) >>> 0; bb = a; a = t;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + bb) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4].map(function(x){ return ('00000000' + x.toString(16)).slice(-8); }).join('');
+}
+function gitBlobSha(bytes){
+  var head = new TextEncoder().encode('blob ' + bytes.length + '\0'), all = new Uint8Array(head.length + bytes.length);
+  all.set(head, 0); all.set(bytes, head.length); return sha1(all);
+}
+var CRC_T = (function(){ var t = new Uint32Array(256); for (var n = 0; n < 256; n++){ var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b){ var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+/* ================= inflate (raw deflate, puff 방식) ================= */
+var LBASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+var LEXT = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+var DBASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+var DEXT = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+var CLORD = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+function huff(lengths, n){
+  var count = new Uint16Array(16), symbol = new Uint16Array(n), offs = new Uint16Array(16), i;
+  for (i = 0; i < n; i++) count[lengths[i]]++;
+  for (i = 1; i < 15; i++) offs[i + 1] = offs[i] + count[i];
+  for (i = 0; i < n; i++) if (lengths[i]) symbol[offs[lengths[i]]++] = i;
+  return { count: count, symbol: symbol };
+}
+function inflate(src, outSize){
+  var out = new Uint8Array(outSize), op = 0, ip = 0, bitbuf = 0, bitcnt = 0;
+  function bits(need){
+    var val = bitbuf;
+    while (bitcnt < need){ if (ip >= src.length) throw new Error('압축 데이터가 중간에 끝났어요'); val |= src[ip++] << bitcnt; bitcnt += 8; }
+    bitbuf = val >>> need; bitcnt -= need; return val & ((1 << need) - 1);
+  }
+  function decode(h){
+    var code = 0, first = 0, index = 0;
+    for (var len = 1; len <= 15; len++){
+      code |= bits(1); var count = h.count[len];
+      if (code - count < first) return h.symbol[index + (code - first)];
+      index += count; first += count; first <<= 1; code <<= 1;
+    }
+    throw new Error('압축 데이터가 올바르지 않아요');
+  }
+  function codes(lc, dc){
+    for (;;){
+      var sym = decode(lc);
+      if (sym < 256){ if (op >= outSize) throw new Error('압축 해제 크기 초과'); out[op++] = sym; }
+      else if (sym === 256) return;
+      else {
+        sym -= 257; if (sym >= 29) throw new Error('압축 데이터 오류');
+        var len = LBASE[sym] + bits(LEXT[sym]), ds = decode(dc); if (ds >= 30) throw new Error('압축 데이터 오류');
+        var dist = DBASE[ds] + bits(DEXT[ds]); if (dist > op) throw new Error('압축 데이터 오류');
+        if (op + len > outSize) throw new Error('압축 해제 크기 초과');
+        while (len--){ out[op] = out[op - dist]; op++; }
+      }
+    }
+  }
+  var fixedL = null, fixedD = null;
+  function fixed(){
+    if (!fixedL){ var l = new Uint8Array(288), i; for (i = 0; i < 144; i++) l[i] = 8; for (; i < 256; i++) l[i] = 9; for (; i < 280; i++) l[i] = 7; for (; i < 288; i++) l[i] = 8;
+      fixedL = huff(l, 288); var d = new Uint8Array(30); for (i = 0; i < 30; i++) d[i] = 5; fixedD = huff(d, 30); }
+    codes(fixedL, fixedD);
+  }
+  function dynamic(){
+    var nlen = bits(5) + 257, ndist = bits(5) + 1, ncode = bits(4) + 4, i, lengths = new Uint8Array(320);
+    if (nlen > 286 || ndist > 30) throw new Error('압축 데이터 오류');
+    for (i = 0; i < ncode; i++) lengths[CLORD[i]] = bits(3);
+    for (; i < 19; i++) lengths[CLORD[i]] = 0;
+    var cl = huff(lengths.subarray(0, 19), 19), idx = 0; lengths = new Uint8Array(320);
+    while (idx < nlen + ndist){
+      var sym = decode(cl), len, rep;
+      if (sym < 16) lengths[idx++] = sym;
+      else {
+        len = 0; if (sym === 16){ if (idx === 0) throw new Error('압축 데이터 오류'); len = lengths[idx - 1]; rep = 3 + bits(2); }
+        else if (sym === 17) rep = 3 + bits(3); else rep = 11 + bits(7);
+        if (idx + rep > nlen + ndist) throw new Error('압축 데이터 오류');
+        while (rep--) lengths[idx++] = len;
+      }
+    }
+    var lc = huff(lengths.subarray(0, nlen), nlen), dc = huff(lengths.subarray(nlen, nlen + ndist), ndist);
+    codes(lc, dc);
+  }
+  var last;
+  do {
+    last = bits(1); var type = bits(2);
+    if (type === 0){
+      bitbuf = 0; bitcnt = 0;
+      if (ip + 4 > src.length) throw new Error('압축 데이터 오류');
+      var len = src[ip] | (src[ip + 1] << 8), nlen = src[ip + 2] | (src[ip + 3] << 8); ip += 4;
+      if ((len ^ 0xFFFF) !== nlen) throw new Error('압축 데이터 오류');
+      if (ip + len > src.length || op + len > outSize) throw new Error('압축 데이터 오류');
+      out.set(src.subarray(ip, ip + len), op); ip += len; op += len;
+    } else if (type === 1) fixed(); else if (type === 2) dynamic(); else throw new Error('지원하지 않는 압축 형식');
+  } while (!last);
+  if (op !== outSize) throw new Error('압축 해제 크기가 맞지 않아요');
+  return out;
+}
+
+/* ================= zip 읽기 ================= */
+function decodeName(bytes, flags){
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch (e) { try { return new TextDecoder('euc-kr').decode(bytes); } catch (e2) { return new TextDecoder('utf-8').decode(bytes); } }
+}
+function parseZip(buf){
+  var u8 = new Uint8Array(buf), dv = new DataView(buf), i, eocd = -1;
+  for (i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--){ if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; } }
+  if (eocd < 0) throw new Error('zip 파일이 아니거나 손상됐어요');
+  var total = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+  if (total === 0xFFFF || cdOff === 0xFFFFFFFF) throw new Error('너무 큰 zip(zip64)은 지원하지 않아요');
+  var entries = [], p = cdOff;
+  for (i = 0; i < total; i++){
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('zip 목록이 손상됐어요');
+    var flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true), crc = dv.getUint32(p + 16, true),
+        csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    var name = decodeName(u8.subarray(p + 46, p + 46 + nl), flags);
+    entries.push({ name: name, flags: flags, method: method, crc: crc, csize: csize, usize: usize, offset: lo });
+    p += 46 + nl + xl + cl;
+  }
+  return { entries: entries, data: u8, dv: dv };
+}
+function readEntry(z, e){
+  var p = e.offset;
+  if (z.dv.getUint32(p, true) !== 0x04034b50) throw new Error('zip 안의 파일 정보가 손상됐어요: ' + e.name);
+  if (e.flags & 1) throw new Error('암호가 걸린 zip은 지원하지 않아요');
+  var start = p + 30 + z.dv.getUint16(p + 26, true) + z.dv.getUint16(p + 28, true), raw = z.data.subarray(start, start + e.csize), out;
+  if (e.method === 0) out = raw.slice(0);
+  else if (e.method === 8) out = inflate(raw, e.usize);
+  else throw new Error('지원하지 않는 압축 방식(' + e.method + '): ' + e.name);
+  if (out.length !== e.usize || crc32(out) !== e.crc) throw new Error('파일이 손상됐어요(검사값 불일치): ' + e.name);
+  return out;
+}
+
+/* ================= GitHub API ================= */
+var S = { token: '', owner: '', repo: '', branch: '', repoInfo: null, headSha: '', treeSha: '', remote: null, files: [], skipped: [], stripRoot: null, rootName: '', plan: null, busy: false };
+function GHError(status, message, raw){ var e = new Error(message); e.status = status; e.raw = raw; return e; }
+function gh(method, path, body){
+  var opt = { method: method, headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + S.token, 'X-GitHub-Api-Version': '2022-11-28' } };
+  if (body !== undefined){ opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  return fetch(API + path, opt).then(function(r){
+    return r.text().then(function(t){
+      var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
+      if (!r.ok) throw GHError(r.status, (j && j.message) || ('HTTP ' + r.status), j);
+      return j;
+    });
+  }, function(){ throw GHError(0, '인터넷에 연결할 수 없거나 이 네트워크에서 GitHub가 막혀 있어요.'); });
+}
+function explain(err){
+  var s = err.status, m = (err.message || '').toLowerCase();
+  if (s === 0) return err.message;
+  if (s === 401) return '토큰이 올바르지 않거나 만료됐어요. 토큰을 다시 확인해 주세요.';
+  if (s === 403 && m.indexOf('rate limit') >= 0) return 'GitHub 사용량 제한에 걸렸어요. 잠시 뒤에 다시 시도해 주세요.';
+  if (m.indexOf('workflow') >= 0) return '설정 파일(.github/workflows)을 올리려면 토큰에 “Workflows: Read and write” 권한이 필요해요.';
+  if (s === 403) return '이 토큰에는 저장소 쓰기 권한이 없어요. “Contents: Read and write” 권한을 확인해 주세요.';
+  if (s === 404) return '저장소나 브랜치를 찾을 수 없거나, 토큰에 이 저장소 접근 권한이 없어요. 이름과 토큰의 “Only select repositories” 설정을 확인해 주세요.';
+  if (s === 409) return '저장소가 비어 있거나 충돌이 있어요. README 파일이 있는 저장소인지 확인해 주세요.';
+  if (s === 422 && (m.indexOf('fast forward') >= 0 || m.indexOf('not a fast') >= 0)) return '그 사이에 저장소가 바뀌었어요. 안전을 위해 올리지 않았어요. 3번부터 다시 확인해 주세요.';
+  return 'GitHub 오류(' + s + '): ' + err.message;
+}
+function ghPath(sfx){ return '/repos/' + encodeURIComponent(S.owner) + '/' + encodeURIComponent(S.repo) + sfx; }
+
+/* ================= 1. 연결 확인 ================= */
+function readFields(){ S.owner = $('owner').value.trim(); S.repo = $('repo').value.trim(); S.branch = $('branch').value.trim(); S.token = $('token').value.trim(); }
+function resetBelow(){ enable('c2', false); enable('c3', false); enable('c4', false); show($('preview'), false); show($('c5'), false); $('go').disabled = true; $('sure').checked = false; S.files = []; S.plan = null; say('m3', ''); say('m4', ''); }
+$('connect').addEventListener('click', function(){
+  readFields(); resetBelow();
+  if (!/^[A-Za-z0-9-]+$/.test(S.owner) || !/^[A-Za-z0-9._-]+$/.test(S.repo) || !/^[A-Za-z0-9._\/-]+$/.test(S.branch)){ say('m1', '계정·저장소·브랜치 이름에 사용할 수 없는 글자가 있어요.', 'bad'); return; }
+  if (!S.token){ say('m1', '토큰을 붙여넣어 주세요. 만드는 방법은 아래 “토큰 만드는 방법”을 눌러 보세요.', 'bad'); return; }
+  if (S.busy) return; S.busy = true; $('connect').disabled = true; say('m1', '연결하는 중…');
+  gh('GET', ghPath('')).then(function(info){
+    S.repoInfo = info;
+    return gh('GET', ghPath('/git/ref/heads/' + S.branch.split('/').map(encodeURIComponent).join('/')));
+  }).then(function(ref){
+    S.headSha = ref.object.sha; return gh('GET', ghPath('/git/commits/' + S.headSha));
+  }).then(function(c){
+    S.treeSha = c.tree.sha; S.lastCommit = c;
+    if ($('remember').checked) { try { localStorage.setItem(TOKEN_KEY, S.token); } catch (e) {} } else { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
+    showTarget(); say('m1', '연결됐어요. 아래 올릴 위치를 확인해 주세요.', 'ok');
+    enable('c2', true); enable('c3', true);
+  }).catch(function(e){ say('m1', explain(e), 'bad'); }).then(function(){ S.busy = false; $('connect').disabled = false; });
+});
+$('forget').addEventListener('click', function(){ try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} $('token').value = ''; $('remember').checked = false; say('m1', '저장된 토큰을 지웠어요.', 'ok'); });
+
+function targetBox(){
+  var info = S.repoInfo, push = !!(info.permissions && info.permissions.push), when = S.lastCommit && S.lastCommit.committer ? S.lastCommit.committer.date : '';
+  var site = 'https://' + S.owner.toLowerCase() + '.github.io/' + S.repo + '/';
+  var box = el('div', null,
+    el('div', { class: 'big', text: info.full_name + '  ·  ' + S.branch }),
+    el('div', { class: 'kv' },
+      el('b', { text: '공개 여부' }), el('span', { text: info.private ? '비공개 저장소' : '공개 저장소(누구나 볼 수 있음)' }),
+      el('b', { text: '쓰기 권한' }), el('span', { text: push ? '있음' : '없음 (올릴 수 없어요)' }),
+      el('b', { text: '최근 커밋' }), el('span', { text: S.headSha.slice(0, 7) + ' · ' + ((S.lastCommit && S.lastCommit.message) || '').split('\n')[0] + (when ? ' · ' + when.replace('T', ' ').replace('Z', '') : '') }),
+      el('b', { text: '사이트 주소' }), el('span', { text: site })));
+  return box;
+}
+function showTarget(){
+  var t = $('target'); clear(t); var b = el('div', { class: 'target' }); b.appendChild(targetBox()); t.appendChild(b);
+  var warn = [];
+  if (S.owner !== DEFAULTS.owner || S.repo !== DEFAULTS.repo || S.branch !== DEFAULTS.branch) warn.push('기본 설정(' + DEFAULTS.owner + '/' + DEFAULTS.repo + ' · ' + DEFAULTS.branch + ')과 다른 위치예요. 맞는지 꼭 확인하세요.');
+  if (!(S.repoInfo.permissions && S.repoInfo.permissions.push)) warn.push('이 토큰으로는 이 저장소에 쓸 수 없어요. 토큰 권한을 확인하세요.');
+  warn.forEach(function(w){ t.appendChild(el('div', { class: 'msg warn', text: w })); });
+}
+
+/* ================= 3. zip 읽기와 미리보기 ================= */
+var drop = $('drop');
+['dragenter', 'dragover'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('hot'); }); });
+['dragleave', 'drop'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('hot'); }); });
+drop.addEventListener('drop', function(e){ var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) loadZip(f); });
+$('zip').addEventListener('change', function(){ var f = this.files[0]; if (f) loadZip(f); this.value = ''; });
+
+function isJunk(p){ return JUNK.some(function(r){ return r.test(p); }); }
+function safePath(p){
+  p = p.replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!p || p.charAt(0) === '/' || /^[A-Za-z]:/.test(p) || p.split('/').some(function(s){ return s === '..' || s === ''; })) return null;
+  return p;
+}
+function loadZip(file){
+  if (!S.headSha){ say('m3', '먼저 1번에서 연결을 확인해 주세요.', 'bad'); return; }
+  if (file.size > 60 * 1024 * 1024){ say('m3', 'zip이 너무 커요(60MB 초과).', 'bad'); return; }
+  say('m3', '압축 파일을 읽는 중…'); say('m4', ''); show($('bar'), false); $('barI').style.width = '0'; show($('preview'), false); enable('c4', false); $('sure').checked = false; $('go').disabled = true;
+  var fr = new FileReader();
+  fr.onerror = function(){ say('m3', '파일을 읽을 수 없어요.', 'bad'); };
+  fr.onload = function(){
+    try { S.zip = parseZip(fr.result); S.zipName = file.name; analyze(); } catch (e) { say('m3', 'zip을 읽지 못했어요: ' + e.message, 'bad'); }
+  };
+  fr.readAsArrayBuffer(file);
+}
+function analyze(){
+  var all = [], skipped = [];
+  S.zip.entries.forEach(function(e){
+    if (/\/$/.test(e.name)) return;
+    var p = safePath(e.name);
+    if (!p){ skipped.push({ path: e.name, why: '안전하지 않은 경로' }); return; }
+    all.push({ path: p, entry: e });
+  });
+  // 최상위 폴더 하나로 감싼 zip 감지
+  var tops = {}; all.forEach(function(f){ var i = f.path.indexOf('/'); tops[i < 0 ? '' : f.path.slice(0, i)] = 1; });
+  var tk = Object.keys(tops); S.rootName = '';
+  if (tk.length === 1 && tk[0] !== '' && KNOWN_TOP.indexOf(tk[0]) < 0) S.rootName = tk[0];
+  S.stripRoot = !!S.rootName;
+  S.allFiles = all; S.skippedAll = skipped;
+  buildPlan();
+}
+function buildPlan(){
+  var strip = S.stripRoot && S.rootName, files = [], skipped = S.skippedAll.slice();
+  S.allFiles.forEach(function(f){
+    var p = strip ? f.path.slice(S.rootName.length + 1) : f.path;
+    if (isJunk(p)){ skipped.push({ path: p, why: '제외(불필요한 파일)' }); return; }
+    files.push({ path: p, entry: f.entry });
+  });
+  if (!files.length){ say('m3', '올릴 파일이 하나도 없어요.', 'bad'); return; }
+  var seen = {}; for (var i = 0; i < files.length; i++){ if (seen[files[i].path]){ say('m3', '같은 이름의 파일이 두 번 들어 있어요: ' + files[i].path, 'bad'); return; } seen[files[i].path] = 1; }
+  say('m3', '저장소의 현재 파일 목록과 비교하는 중…');
+  var remotePromise = S.remote && S.remoteFor === S.headSha ? Promise.resolve(S.remote) : gh('GET', ghPath('/git/trees/' + S.headSha + '?recursive=1')).then(function(t){
+    if (t.truncated) throw GHError(0, '저장소 파일이 너무 많아 비교할 수 없어요.');
+    var m = {}; t.tree.forEach(function(x){ if (x.type === 'blob') m[x.path] = x.sha; }); S.remote = m; S.remoteFor = S.headSha; return m;
+  });
+  remotePromise.then(function(remote){
+    var n = { nw: 0, chg: 0, same: 0 }, total = 0;
+    files.forEach(function(f){
+      f.bytes = readEntry(S.zip, f.entry); f.sha = gitBlobSha(f.bytes); total += f.bytes.length;
+      var r = remote[f.path]; f.status = !r ? 'new' : (r === f.sha ? 'same' : 'chg'); n[f.status === 'new' ? 'nw' : f.status]++;
+    });
+    var del = Object.keys(remote).filter(function(p){ return !seen[p]; });
+    S.files = files; S.skipped = skipped; S.delList = del; S.plan = { n: n, total: total };
+    renderPreview();
+  }).catch(function(e){ say('m3', e.status !== undefined && e.status !== 0 || e.raw ? explain(e) : (e.message || String(e)), 'bad'); });
+}
+function renderPreview(){
+  var n = S.plan.n; $('nNew').textContent = n.nw; $('nChg').textContent = n.chg; $('nSame').textContent = n.same;
+  var ro = $('rootOpt'); clear(ro);
+  if (S.rootName){
+    var cb = el('input', { type: 'checkbox' }); cb.checked = S.stripRoot;
+    cb.addEventListener('change', function(){ S.stripRoot = cb.checked; buildPlan(); });
+    ro.appendChild(el('label', { class: 'chk' }, cb, el('span', { text: 'zip의 맨 바깥 폴더 “' + S.rootName + '”는 빼고 올리기 (저장소 맨 위에 파일이 놓이게 해요)' }))); show(ro, true);
+  } else show(ro, false);
+  var ul = $('flist'); clear(ul);
+  var order = { chg: 0, new: 1, same: 2 }, tagTxt = { new: '새 파일', chg: '바뀜', same: '동일' };
+  S.files.slice().sort(function(a, b){ return order[a.status] - order[b.status] || (a.path < b.path ? -1 : 1); }).forEach(function(f){
+    ul.appendChild(el('li', null, el('span', { class: 'tg ' + f.status, text: tagTxt[f.status] }), el('span', { text: f.path })));
+  });
+  var sk = $('skiplist'); clear(sk); show($('skipBox'), S.skipped.length > 0);
+  $('skipSum').textContent = '제외된 파일 ' + S.skipped.length + '개';
+  S.skipped.forEach(function(s){ sk.appendChild(el('li', null, el('span', { class: 'tg same', text: '제외' }), el('span', { text: s.path + ' (' + s.why + ')' }))); });
+  $('delRow').classList[S.delList.length ? 'remove' : 'add']('hide');
+  $('delRow').querySelector('span').childNodes[0].textContent = 'zip에 없는 저장소 파일 ' + S.delList.length + '개도 삭제하기 ';
+  show($('preview'), true);
+  var changed = n.nw + n.chg;
+  var wf = S.files.filter(function(f){ return f.status !== 'same' && /^\.github\/workflows\//.test(f.path); }).length;
+  if (changed === 0 && !$('del').checked) say('m3', '올릴 변경이 없어요. 저장소와 완전히 같은 내용이에요.', 'warn');
+  else say('m3', '“' + S.zipName + '” 확인 완료. 새 파일 ' + n.nw + '개, 바뀐 파일 ' + n.chg + '개를 올려요.' + (wf ? ' (설정 파일 ' + wf + '개 포함: 토큰에 Workflows 권한 필요)' : ''), 'ok');
+  $('cmsg').value = '활동지 업데이트 (' + changed + '개 파일) · ' + String(S.zipName || '').replace(/\.zip$/i, '').slice(0, 80);
+  var t2 = $('target2'); clear(t2); t2.appendChild(targetBox());
+  enable('c4', true); updateGo();
+}
+$('del').addEventListener('change', function(){ if (S.plan) { renderPreview(); } });
+$('sure').addEventListener('change', updateGo);
+function updateGo(){ var n = S.plan ? S.plan.n.nw + S.plan.n.chg : 0, d = $('del').checked ? S.delList.length : 0; $('go').disabled = !($('sure').checked && S.plan && (n + d) > 0 && S.repoInfo.permissions && S.repoInfo.permissions.push); }
+
+/* ================= 4. 업로드 ================= */
+function progress(p){ show($('bar'), true); $('barI').style.width = Math.round(p * 100) + '%'; }
+$('go').addEventListener('click', function(){
+  if (S.busy) return; S.busy = true; $('go').disabled = true; say('m4', '업로드를 시작해요…');
+  var changed = S.files.filter(function(f){ return f.status !== 'same'; }), dels = $('del').checked ? S.delList : [], done = 0, total = changed.length + 3;
+  var msg = ($('cmsg').value.trim() || '활동지 업데이트').slice(0, 200);
+  // 올리기 직전에 저장소가 바뀌지 않았는지 다시 확인
+  gh('GET', ghPath('/git/ref/heads/' + S.branch.split('/').map(encodeURIComponent).join('/'))).then(function(ref){
+    if (ref.object.sha !== S.headSha) throw GHError(422, 'not a fast forward (checked before upload)');
+    progress(0.02);
+    var entries = [], idx = 0, active = 0;
+    return new Promise(function(resolve, reject){
+      var failed = false;
+      function next(){
+        if (failed) return;
+        if (idx >= changed.length && active === 0) { resolve(entries); return; }
+        while (active < 4 && idx < changed.length){
+          (function(f){
+            active++; idx++;
+            gh('POST', ghPath('/git/blobs'), { content: b64(f.bytes), encoding: 'base64' }).then(function(b){
+              entries.push({ path: f.path, mode: '100644', type: 'blob', sha: b.sha });
+              done++; progress(0.05 + 0.75 * done / total); say('m4', '파일 올리는 중… ' + done + ' / ' + changed.length);
+              active--; next();
+            }, function(e){ failed = true; reject(e); });
+          })(changed[idx]);
+        }
+      }
+      next();
+    });
+  }).then(function(entries){
+    dels.forEach(function(p){ entries.push({ path: p, mode: '100644', type: 'blob', sha: null }); });
+    say('m4', '목록을 만드는 중…'); progress(0.85);
+    return gh('POST', ghPath('/git/trees'), { base_tree: S.treeSha, tree: entries });
+  }).then(function(tree){
+    progress(0.9); S.newTree = tree.sha; return gh('POST', ghPath('/git/commits'), { message: msg, tree: tree.sha, parents: [S.headSha] });
+  }).then(function(commit){
+    S.newSha = commit.sha; progress(0.95);
+    return gh('PATCH', ghPath('/git/refs/heads/' + S.branch.split('/').map(encodeURIComponent).join('/')), { sha: commit.sha, force: false });
+  }).then(function(){
+    progress(1); say('m4', '업로드 완료!', 'ok'); finished();
+  }).catch(function(e){ say('m4', explain(e), 'bad'); $('go').disabled = false; }).then(function(){ S.busy = false; });
+});
+
+/* ================= 5. 배포 진행 상황 ================= */
+var pollT = 0;
+function finished(){
+  show($('c5'), true);
+  var d = $('done'); clear(d);
+  var repoUrl = 'https://github.com/' + S.owner + '/' + S.repo, site = 'https://' + S.owner.toLowerCase() + '.github.io/' + S.repo + '/';
+  d.appendChild(el('div', { class: 'kv' },
+    el('b', { text: '새 커밋' }), el('span', null, el('a', { href: repoUrl + '/commit/' + S.newSha, target: '_blank', rel: 'noopener', text: S.newSha.slice(0, 7) })),
+    el('b', { text: 'Actions' }), el('span', null, el('a', { href: repoUrl + '/actions', target: '_blank', rel: 'noopener', text: '진행 상황 보기' })),
+    el('b', { text: '사이트' }), el('span', null, el('a', { href: site, target: '_blank', rel: 'noopener', text: site }))));
+  var st = el('div', { class: 'msg', id: 'runst', role: 'status', text: '자동 배포 시작을 기다리는 중…' }); d.appendChild(st);
+  S.lastCommit = { message: ($('cmsg').value.trim() || '활동지 업데이트'), committer: { date: new Date().toISOString() }, tree: { sha: S.newTree } };
+  S.headSha = S.newSha; S.treeSha = S.newTree; S.remote = null; S.remoteFor = ''; S.plan = null; enable('c4', false); show($('preview'), false);
+  var t0 = $('target'); clear(t0); var b0 = el('div', { class: 'target' }); b0.appendChild(targetBox()); t0.appendChild(b0);
+  var t2 = $('target2'); clear(t2); t2.appendChild(targetBox());
+  var tries = 0; clearTimeout(pollT);
+  (function poll(){
+    tries++;
+    gh('GET', ghPath('/actions/runs?head_sha=' + S.newSha + '&per_page=5')).then(function(r){
+      var run = r.workflow_runs && r.workflow_runs[0], box = $('runst');
+      if (!run){ box.textContent = '자동 배포가 시작되기를 기다리는 중… (' + tries + ')'; if (tries < 40) pollT = setTimeout(poll, 4000); else box.textContent = 'Actions 탭에서 직접 확인해 주세요.'; return; }
+      if (run.status === 'completed'){
+        if (run.conclusion === 'success'){ box.className = 'msg ok'; box.textContent = '자동 배포가 끝났어요. 위 사이트 주소에서 확인하세요. (반영까지 1분 정도 걸릴 수 있어요)'; }
+        else { box.className = 'msg bad'; box.textContent = '자동 배포가 실패했어요(' + run.conclusion + '). Actions 탭에서 어느 점검에서 걸렸는지 확인하세요.'; }
+        return;
+      }
+      box.textContent = '자동 배포 진행 중… (' + ({ queued: '대기', in_progress: '실행 중' }[run.status] || run.status) + ')';
+      if (tries < 80) pollT = setTimeout(poll, 4000);
+    }).catch(function(e){ $('runst').textContent = (e.status === 403 || e.status === 404) ? '진행 상황은 이 토큰으로 읽을 수 없어요(Actions: Read 권한 필요). Actions 탭에서 직접 확인해 주세요.' : explain(e); });
+  })();
+}
+
+/* ================= 시작 ================= */
+$('owner').value = DEFAULTS.owner; $('repo').value = DEFAULTS.repo; $('branch').value = DEFAULTS.branch;
+try { var saved = localStorage.getItem(TOKEN_KEY); if (saved){ $('token').value = saved; $('remember').checked = true; } } catch (e) {}
+window.__deployTest = { parseZip: parseZip, readEntry: readEntry, inflate: inflate, gitBlobSha: gitBlobSha, sha1: sha1, crc32: crc32 };
+})();
+</script>
+</body>
+</html>

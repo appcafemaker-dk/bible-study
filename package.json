@@ -1,0 +1,7 @@
+{
+  "name": "bible-study",
+  "private": true,
+  "description": "에스더 도입 활동지 (자동 시험용)",
+  "scripts": { "check": "python3 build.py --check", "build": "python3 build.py", "test": "node tests/e2e.js" },
+  "devDependencies": { "@sparticuz/chromium": "*", "puppeteer-core": "*" }
+}

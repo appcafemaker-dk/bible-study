@@ -1,0 +1,77 @@
+name: 활동지 빌드 및 배포
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'chapters/**'
+      - 'engine/**'
+      - 'build.py'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+    inputs:
+      build_pdf:
+        description: 'PDF도 만들기 (인쇄용 활동지는 사이트에 포함, 진행자용 정답집은 비공개 파일로 보관)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 내려받기
+        uses: actions/checkout@v5
+
+      - name: 데이터와 JS 문법 점검 (실패하면 배포하지 않음)
+        run: python3 build.py --check
+
+      - name: 한글 글꼴 설치 (PDF를 만들 때만)
+        if: ${{ inputs.build_pdf }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+
+      - name: 활동지 빌드
+        run: |
+          if [ "${{ inputs.build_pdf }}" = "true" ]; then
+            python3 build.py --pdf
+          else
+            python3 build.py
+          fi
+
+      - name: Pages 설정
+        uses: actions/configure-pages@v5
+
+      - name: 사이트 파일 묶기
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+      - name: 진행자용 정답집 보관 (PDF를 만들 때만, 공개되지 않음)
+        if: ${{ inputs.build_pdf }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: guides
+          path: out/guides
+          retention-days: 30
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 사이트 배포
+        id: deployment
+        uses: actions/deploy-pages@v4
