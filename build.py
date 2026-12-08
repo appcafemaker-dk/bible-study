@@ -83,6 +83,15 @@ def check_chapter(ch, fname):
         elif t == 'lot':
             if not (1 <= st.get('special', 12) <= st.get('months', 12)):
                 E('%s special 범위 오류' % p)
+            cal = st.get('calendar')
+            if cal is not None:
+                if len(cal) != st.get('months', 12):
+                    E('%s calendar 개수(%d)가 months(%s)와 다릅니다' % (p, len(cal), st.get('months', 12)))
+                for j, c_ in enumerate(cal):
+                    if not c_.get('name') or not c_.get('greg'):
+                        E('%s calendar[%d] name/greg 누락' % (p, j))
+                    if c_.get('ref') and not REF_RE.match(c_['ref']):
+                        E('%s calendar[%d] ref 형식 오류: %r' % (p, j, c_['ref']))
         elif t == 'quiz':
             for j, q in enumerate(st.get('items', [])):
                 if not (q.get('c') and q.get('q') and isinstance(q.get('a'), list) and q['a']):

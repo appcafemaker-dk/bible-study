@@ -37,13 +37,13 @@ async function run() {
   const P = (m) => { problems.push(m); console.log('  !! ' + m); };
   const chapters = fs.readdirSync(path.join(ROOT, 'chapters')).filter(f => /^ch\d+\.json$/.test(f)).map(f => JSON.parse(fs.readFileSync(path.join(ROOT, 'chapters', f), 'utf8'))).filter(c => !only.length || only.includes(c.num));
 
-  for (const ch of chapters) for (const [dn, dev] of Object.entries(DEVICES)) for (const variant of (dn === 'iphone' ? ['normal', 'rm', 'bigfont'] : ['normal'])) {
+  for (const ch of chapters) for (const [dn, dev] of Object.entries(DEVICES)) for (const variant of (dn === 'iphone' ? ['normal', 'rm', 'bigfont'] : dn === 'android' ? ['normal', 'kakao'] : ['normal'])) {
     const tag = `ch${ch.num}/${dn}/${variant}`;
     console.log('\n== ' + tag);
     const ctx = browser.defaultBrowserContext();
     await ctx.overridePermissions(base, ['clipboard-read', 'clipboard-write']).catch(() => {});
     const page = await browser.newPage();
-    await page.setViewport(dev.viewport); await page.setUserAgent(dev.ua);
+    await page.setViewport(dev.viewport); await page.setUserAgent(dev.ua + (variant === 'kakao' ? ' KAKAOTALK 10.8.0' : ''));
     if (variant === 'rm') await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     const errs = [];
     page.on('pageerror', e => errs.push('pageerror: ' + e.message));
@@ -57,7 +57,7 @@ async function run() {
     await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: 'load' });
     if (variant === 'bigfont') { await page.evaluate(() => localStorage.setItem('esther-font', '6')); await page.reload({ waitUntil: 'load' }); }
 
-    const shot = async (n) => { if (variant === 'normal' || variant === 'bigfont') await page.screenshot({ path: path.join(SHOT, `${tag.replace(/\//g, '_')}_${n}.png`) }); };
+    const shot = async (n) => { if (variant !== 'rm') await page.screenshot({ path: path.join(SHOT, `${tag.replace(/\//g, '_')}_${n}.png`) }); };
     const overflow = async (where) => {
       const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth,
         bad: Array.from(document.querySelectorAll('#stage *')).filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > window.innerWidth + 1 || r.left < -1) && !e.closest('.wires') && !e.closest('.rep'); }).slice(0, 3).map(e => e.tagName + '.' + e.className) }));
@@ -76,6 +76,7 @@ async function run() {
     try {
       // ---- 시작
       await overflow('start'); await shot('00_start'); await tapTargets('start');
+      if (variant === 'kakao') { const bb = await page.$$eval('.banner .btn', b => b.map(x => x.textContent)); bb.some(x => /다른 브라우저로 열기/.test(x)) ? log.push('  카카오 안내 배너: 다른 브라우저로 열기 버튼 표시') : P(`${tag} 카카오톡 배너에 외부 브라우저 버튼 없음`); }
       const disabled0 = await page.$eval('#next', b => b.disabled); if (!disabled0) P(`${tag} 이름·번호 없이 시작 버튼이 활성화됨`);
       await page.type('#uname', '  김민수  ');
       const mid = await page.$eval('#next', b => b.disabled); if (!mid) P(`${tag} 번호 없이 시작 버튼이 활성화됨`);
@@ -96,6 +97,12 @@ async function run() {
           const rb = await page.$('#stage .btn.pri.blk'); if (rb) { await rb.click(); await sleep(1300); const fl = await page.$('#stage .flip'); if (!fl) P(`${tag} 카드 공개 안 됨`); }
         } else if (st.type === 'lot') {
           await page.click('#stage .btn.pri.blk'); await page.waitForSelector('#stage .mo.fin', { timeout: 8000 });
+          if (st.calendar) {
+            const fin = await page.$eval('#stage .mo.fin', e => parseInt(e.textContent, 10)), cal = st.calendar[fin - 1], note = await page.$eval('#stage .note', e => e.textContent);
+            if (!note.includes(cal.name) || !note.includes(cal.greg) || !/히브리 달력/.test(note)) P(`${tag} 제비 뽑기 달력 안내 오류 (${fin}월): ${note.slice(0, 80)}`); else log.push(`  제비 ${fin}월 → ${cal.name} · 양력 ${cal.greg}`);
+            const rows = await page.$$eval('#stage .calrow', r => r.length), me2 = await page.$eval('#stage .calrow.me .c2', e => e.textContent).catch(() => '');
+            if (rows !== st.calendar.length || me2 !== cal.name) P(`${tag} 대응표 오류 rows=${rows} me=${me2}`);
+          }
         } else if (st.type === 'quiz') {
           const idx = me < st.items.length ? me : 0;
           const card = (await page.$$('#stage .nc'))[idx];
@@ -140,11 +147,15 @@ async function run() {
         } else if (st.type === 'vote') { await visibleClick('#stage .opt', 0); }
         else if (st.type === 'spectrum') { await visibleClick('#stage .sp', 3); await sleep(150); const m = await page.$('#stage .sp .me'); if (!m) P(`${tag} 스펙트럼 내 번호 표시 없음`); await shot('spectrum'); }
         else if (st.type === 'cards') {
-          const heads = await page.$$('#stage .nc > button'); const first = await page.$eval('#stage .nc', c => c.classList.contains('open')); if (!first) P(`${tag} 나눔 카드 첫 카드가 펼쳐져 있지 않음`);
+          const first = await page.$eval('#stage .nc', c => c.classList.contains('open')); if (!first) P(`${tag} 나눔 카드 첫 카드가 펼쳐져 있지 않음`);
           const mine = await page.$eval('#stage .nc.mine .nb', e => e.textContent); if (+mine !== me + 1) P(`${tag} 내 번호 카드 표시 오류 ${mine}`);
-          await heads[1].click(); await sleep(100);
-          const ta = await page.$('#stage textarea'); if (ta) { const open = await ta.evaluate(e => e.offsetParent !== null); if (!open) { await (await page.$('#stage .nc.mine > button')).click(); } await (await page.$('#stage textarea')).type('메모 내용'); }
-          if (st.chips) { const nc = (await page.$$('#stage .nc'))[st.chips.index]; const op = await nc.evaluate(c => c.classList.contains('open')); if (!op) await (await nc.$('button')).click(); await (await nc.$('.wc')).click(); }
+          const cards = await page.$$('#stage .nc'); if (cards.length !== st.items.length) P(`${tag} 카드 개수 이상`);
+          for (let i = 0; i < cards.length; i++) {
+            const op = await cards[i].evaluate(c => c.classList.contains('open')); if (!op) { await (await cards[i].$('button')).click(); await sleep(80); }
+            const ta = await cards[i].$('textarea'); if (!ta) { P(`${tag} ${i + 1}번 질문에 답변 작성란 없음`); continue; }
+            await ta.evaluate(e => e.scrollIntoView({ block: 'center' })); await ta.type('답변' + (i + 1) + '입니다');
+          }
+          if (st.chips) { const nc = (await page.$$('#stage .nc'))[st.chips.index]; await (await nc.$('.wc')).click(); }
           await shot('cards');
         }
         await overflow(where); await tapTargets(where); if (st.type !== 'ox') await shot('s' + stepNo);
@@ -168,8 +179,23 @@ async function run() {
       if (!/김민수/.test(rep) || !new RegExp('\\(' + (me + 1) + '번\\)').test(rep)) P(`${tag} 결과에 이름/번호 없음`);
       if (!/총점: \d+ \/ \d+/.test(rep)) P(`${tag} 결과에 총점 없음`);
       if (variant === 'normal' && !/테스트/.test(rep) && ch.steps.some(s => s.type === 'write')) P(`${tag} 작성한 내용이 결과에 없음`);
-      if (variant === 'normal' && !/메모 내용/.test(rep)) P(`${tag} 메모가 결과에 없음`);
+      for (let i = 1; i <= 5; i++) if (!new RegExp('답변' + i + '입니다').test(rep)) P(`${tag} ${i}번 질문 답변이 결과에 없음`);
       log.push(`${tag}\n` + rep.split('\n').slice(0, 9).join('\n'));
+      if (variant === 'kakao') {
+        for (const f of fs.readdirSync(dl)) fs.unlinkSync(path.join(dl, f));
+        const vis = await page.$$eval('#stage .btn', bs => bs.filter(b => b.offsetParent !== null).map(b => b.textContent));
+        if (vis.some(x => /\.txt/.test(x))) P(`${tag} 카카오 안에서 txt 파일 저장 버튼이 보임`); else log.push('  카카오 안: txt 저장 버튼 숨김');
+        if (!vis.some(x => /다른 브라우저로 열기/.test(x))) P(`${tag} 완료 화면에 외부 브라우저 버튼 없음`);
+        const ib = await page.$$('#stage .btn.blk'); const lab = await Promise.all(ib.map(b => b.evaluate(e => e.textContent))); const isv = lab.findIndex(l => /이미지 만들기/.test(l));
+        if (isv < 0) P(`${tag} 카카오용 이미지 버튼 없음: ${lab}`); else {
+          await ib[isv].evaluate(e => e.scrollIntoView({ block: 'center' })); await ib[isv].click(); await page.waitForSelector('#stage .imgprev img', { timeout: 15000 }).catch(() => {}); await sleep(1200);
+          const info = await page.$eval('#stage .imgprev img', i => [i.src.slice(0, 15), i.naturalWidth, i.naturalHeight]).catch(() => null);
+          if (!info || info[0] !== 'data:image/png;' || info[1] !== 1080) P(`${tag} 카카오용 이미지 미리보기 이상 ${JSON.stringify(info)}`); else log.push(`  카카오 안: 이미지 미리보기 ${info[1]}x${info[2]} (data URL, 길게 눌러 저장)`);
+          if (fs.readdirSync(dl).length) P(`${tag} 카카오 안에서 파일 다운로드를 시도함(막히는 방식)`); else log.push('  카카오 안: 파일 다운로드를 시도하지 않음');
+          const m = await page.$eval('#stage .msg', e => e.textContent); if (!/길게 눌러/.test(m)) P(`${tag} 길게 눌러 저장 안내 없음: ${m}`);
+          await shot('99_done_kakao');
+        }
+      }
       // 다운로드
       if (variant === 'normal') {
         const btns = await page.$$('#stage .btn.blk');

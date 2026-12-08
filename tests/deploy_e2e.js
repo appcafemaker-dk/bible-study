@@ -41,12 +41,12 @@ open(out + '/E_bad.zip', 'wb').write(b'this is not a zip file at all')
 
 // ------------------------------------------------------------ 가짜 GitHub
 function FakeGH() {
-  const s = { token: 'github_pat_good', blobs: {}, trees: {}, commits: {}, head: null, runsCalls: 0, rejectPatch: false, noPush: false, wfBlock: false, log: [] };
+  const s = { token: 'github_pat_good', blobs: {}, trees: {}, commits: {}, head: null, runsCalls: 0, rejectPatch: false, noPush: false, wfBlock: false, failFirst: false, rerunDone: false, afterRerun: 0, noActionsWrite: false, log: [] };
   function treeSha(map) { return crypto.createHash('sha1').update(JSON.stringify(Object.keys(map).sort().map(k => [k, map[k]]))).digest('hex'); }
   function addBlob(buf) { const sha = gitSha(buf); s.blobs[sha] = buf; return sha; }
   function addTree(map) { const sha = treeSha(map); s.trees[sha] = Object.assign({}, map); return sha; }
   function addCommit(message, tree, parents) { const sha = crypto.createHash('sha1').update(message + tree + parents.join() + Math.random()).digest('hex'); s.commits[sha] = { sha, message, tree, parents }; return sha; }
-  s.reset = () => { s.blobs = {}; s.trees = {}; s.commits = {}; const rb = addBlob(Buffer.from('# bible-study\n')); const t = addTree({ 'README.md': rb }); s.head = addCommit('Initial commit', t, []); s.runsCalls = 0; s.log = []; s.rejectPatch = false; s.noPush = false; s.wfBlock = false; };
+  s.reset = () => { s.blobs = {}; s.trees = {}; s.commits = {}; const rb = addBlob(Buffer.from('# bible-study\n')); const t = addTree({ 'README.md': rb }); s.head = addCommit('Initial commit', t, []); s.runsCalls = 0; s.log = []; s.rejectPatch = false; s.noPush = false; s.wfBlock = false; s.failFirst = false; s.rerunDone = false; s.afterRerun = 0; s.noActionsWrite = false; };
   s.files = () => { const m = s.trees[s.commits[s.head].tree], o = {}; for (const p in m) o[p] = s.blobs[m[p]]; return o; };
   s.reset();
   s.handle = (method, url, headers, body) => {
@@ -72,6 +72,12 @@ function FakeGH() {
       if (s.rejectPatch || s.commits[b.sha].parents[0] !== s.head) return J(422, { message: 'Update is not a fast forward' });
       s.head = b.sha; return J(200, { object: { sha: b.sha } });
     }
+    if (method === 'GET' && p === '/actions/runs/777/jobs') return J(200, { jobs: [{ name: 'deploy', conclusion: 'failure', steps: [{ name: 'Pages 설정', conclusion: 'failure' }, { name: '사이트 배포', conclusion: 'skipped' }] }] });
+    if (method === 'POST' && p === '/actions/runs/777/rerun-failed-jobs') { if (s.noActionsWrite) return J(403, { message: 'Resource not accessible by personal access token' }); s.rerunDone = true; return { status: 201, body: '' }; }
+    if (method === 'GET' && p.startsWith('/actions/runs') && s.failFirst) { s.runsCalls++; let runs;
+      if (!s.rerunDone) runs = s.runsCalls < 2 ? [] : [{ id: 777, status: 'completed', conclusion: 'failure' }];
+      else { s.afterRerun++; runs = s.afterRerun < 2 ? [{ id: 777, status: 'completed', conclusion: 'failure' }] : s.afterRerun < 3 ? [{ id: 777, status: 'queued' }] : [{ id: 777, status: 'completed', conclusion: 'success' }]; }
+      return J(200, { workflow_runs: runs }); }
     if (method === 'GET' && p.startsWith('/actions/runs')) { s.runsCalls++; const st = s.runsCalls < 2 ? [] : s.runsCalls < 3 ? [{ status: 'in_progress' }] : [{ status: 'completed', conclusion: 'success' }]; return J(200, { workflow_runs: st }); }
     return J(404, { message: 'Not Found ' + method + ' ' + p });
   };
@@ -215,6 +221,29 @@ async function run() {
     const warn = await txt(page, '#m3'); /Workflows 권한 필요/.test(warn) ? OK('설정 파일 포함 시 사전 경고') : P('사전 경고 없음: ' + warn);
     const msg = await upload(page); /Workflows/.test(msg) ? OK('Workflows 권한 오류 안내: ' + msg.slice(0, 40)) : P('권한 오류 안내 이상: ' + msg);
     const btn = await page.$eval('#go', b => b.disabled); !btn ? OK('실패 후 다시 시도 가능') : P('실패 후 버튼이 잠김'); await page.close(); }
+
+  // ---- 6-2. 배포 실패 → 원인 안내 → 다시 실행 / 업로드 실패 → 다시 시도
+  console.log('\n== 재시도 버튼');
+  { gh.reset(); gh.failFirst = true; const page = await newPage(); await connect(page, gh.token); await page.evaluate(() => window.__deployTest.setPollMs(300)); await pickZip(page, 'A_root.zip'); await upload(page);
+    await page.waitForSelector('#runact .btn.pri', { timeout: 15000 }).catch(() => {});
+    const st = await txt(page, '#runst'), act = await txt(page, '#runact');
+    /실패한 단계: Pages 설정/.test(st) ? OK('실패한 단계 이름 표시: ' + st.slice(0, 40)) : P('실패 단계 표시 이상: ' + st);
+    /Settings → Pages → Source/.test(act) ? OK('Pages 설정 문제 해결 안내 표시') : P('해결 안내 없음: ' + act.slice(0, 60));
+    await page.click('#runact .btn.pri'); await page.waitForFunction(() => /끝났어요/.test((document.getElementById('runst') || {}).textContent || ''), { timeout: 15000 }).then(() => OK('“다시 실행” 후 배포 성공까지 추적')).catch(async () => P('다시 실행 결과 추적 실패: ' + await txt(page, '#runst')));
+    gh.log.some(l => l.includes('rerun-failed-jobs')) ? OK('다시 실행 API 호출됨') : P('다시 실행 API 미호출');
+    await page.close(); }
+  { gh.reset(); gh.failFirst = true; gh.noActionsWrite = true; const page = await newPage(); await connect(page, gh.token); await page.evaluate(() => window.__deployTest.setPollMs(300)); await pickZip(page, 'A_root.zip'); await upload(page);
+    await page.waitForSelector('#runact .btn.pri', { timeout: 15000 }).catch(() => {}); await page.click('#runact .btn.pri'); await sleep(800);
+    const m = await txt(page, '#runst'), href = await page.$eval('#runact a.btn', a => a.href).catch(() => '');
+    /Actions 쓰기 권한/.test(m) ? OK('다시 실행 권한이 없을 때 안내') : P('권한 없음 안내 이상: ' + m); /actions\/runs\/777/.test(href) ? OK('Actions 화면 열기 링크 제공') : P('링크 이상 ' + href); await page.close(); }
+  { gh.reset(); const page = await newPage(); await connect(page, gh.token); await pickZip(page, 'A_root.zip'); gh.rejectPatch = true;
+    const msg = await upload(page); const vis = await page.$eval('#retryBox', e => !e.classList.contains('hide')); vis ? OK('업로드 실패 시 “다시 시도” 버튼 표시') : P('다시 시도 버튼 미표시 (' + msg + ')');
+    gh.rejectPatch = false; await page.click('#retryUp'); await page.waitForFunction(() => /업로드 완료/.test(document.getElementById('m4').textContent), { timeout: 20000 }).then(() => OK('문제 해결 후 다시 시도 → 업로드 완료')).catch(async () => P('다시 시도 실패: ' + await txt(page, '#m4')));
+    const f = gh.files(), src = srcFiles(); let bad = 0; for (const k in src) if (!f[k] || !f[k].equals(src[k])) { bad++; P('재시도 후 내용 불일치 ' + k); } if (!bad) OK('재시도 후 저장소 내용 모두 일치');
+    const hidden = await page.$eval('#retryBox', e => e.classList.contains('hide')); hidden ? OK('성공 후 다시 시도 버튼 숨김') : P('성공 후에도 버튼이 보임'); await page.close(); }
+  { gh.reset(); const page = await newPage(); await connect(page, gh.token); await pickZip(page, 'A_root.zip'); gh.rejectPatch = true; await upload(page);
+    await page.$eval('#token', e => { e.value = 'github_pat_expired'; }); await page.click('#retryUp'); await sleep(800); const m = await txt(page, '#m4');
+    /올바르지 않거나/.test(m) ? OK('재시도 중 토큰 오류 안내') : P('토큰 오류 안내 이상: ' + m); await page.close(); }
 
   // ---- 7. 화면 크기별 레이아웃/가로 넘침/외부 요청
   console.log('\n== 화면 크기');

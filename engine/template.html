@@ -146,6 +146,10 @@ textarea{min-height:96px;resize:vertical}
 .wc[aria-pressed=true]{background:var(--c,var(--m));color:#fff}
 .wc[disabled]{opacity:.35;cursor:default}
 
+.caldet{margin:10px 0 0}.cal{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.calrow{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-items:center;align-items:center;padding:6px 10px;border-bottom:1px solid #EEF2F4;font-size:.9rem}
+.calrow:last-child{border-bottom:0}.calrow.me{background:var(--ml);font-weight:800}
+.calrow .c1{width:2.6em;-webkit-flex:none;flex:none;font-weight:800}.calrow .c2{width:6.4em;-webkit-flex:none;flex:none}.calrow .c3{-webkit-flex:1 1 7em;flex:1 1 7em;color:var(--mute);min-width:0}.calrow .c4{-webkit-flex:none;flex:none;margin-left:auto;color:var(--md);font-size:.8rem;white-space:nowrap}
 .months{display:grid;grid-template-columns:repeat(4,1fr);grid-gap:8px;gap:8px;margin:14px 0}
 .mo{border-radius:14px;border:2.5px solid var(--line);background:#fff;padding:12px 0;text-align:center;font-weight:800;transition:background .12s,-webkit-transform .12s,transform .12s}
 .mo.hot{background:var(--gold-l);border-color:var(--gold);-webkit-transform:scale(1.07);transform:scale(1.07)}
@@ -230,6 +234,8 @@ function setKids(el){ while (el.firstChild) el.removeChild(el.firstChild); for (
 var NS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
 var RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+var UA = navigator.userAgent || '', INAPP = /KAKAOTALK|NAVER\(inapp|Instagram|FB_IAB|FBAN|Line\//i.test(UA), KAKAO = /KAKAOTALK/i.test(UA);
+function openExternal(){ if (KAKAO) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }
 var PC = ['#E0474C', '#F2A33A', '#34A56F', '#3B82D6', '#8B5CD6'];
 function tint(hex, t){
   var n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
@@ -402,7 +408,7 @@ function startStep(){ return { report: function(){}, render: function(v){
   var flip = flipCard(hero.front || ('에스더 ' + CH.num + '장'), hero.frontSub, hero.back || '', hero.backSub, false);
   flip.addEventListener('click', function(){ flipIt(flip); sfx.flip(); });
   timers.push(setInterval(function(){ flipIt(flip); }, 2800));
-  var kakao = /KAKAOTALK|NAVER|Instagram|FB_IAB|FBAN|Line\//i.test(navigator.userAgent);
+  var kakao = INAPP;
   var saved = loadSaved();
   function ready(){ return S.me != null && S.name.length > 0; }
   function upd(){ api.next(ready(), '시작하기'); btnSkip.style.display = 'none'; }
@@ -430,7 +436,7 @@ function startStep(){ return { report: function(){}, render: function(v){
     h('span', { class: 'tag', text: '에스더 ' + CH.num + '장 도입 활동' }),
     h('h1', { text: CH.title }), h('p', { class: 'lead', text: CH.sub || '' }),
     h('div', { class: 'facts' }, h('span', { class: 'chip', text: '약 ' + CH.minutes + '분' }), h('span', { class: 'chip', text: '로그인 없음' }), h('span', { class: 'chip', text: '내용은 이 기기에만 저장' })),
-    kakao ? h('div', { class: 'banner' }, h('b', { text: '지금 앱 안에서 열었어요. ' }), '소리·저장이 제한될 수 있으니 메뉴(⋮)에서 “다른 브라우저로 열기”를 눌러 주세요.') : null,
+    kakao ? h('div', { class: 'banner' }, h('b', { text: '지금 앱 안에서 열었어요. ' }), '소리와 이미지·파일 저장이 막힐 수 있어요. ', KAKAO ? h('button', { class: 'btn blk', type: 'button', style: 'margin:10px 0 0', text: '다른 브라우저로 열기', onclick: openExternal }) : '메뉴(⋮)에서 “다른 브라우저로 열기”를 눌러 주세요.') : null,
     resume,
     h('div', { class: 'card' },
       h('label', { class: 'f', for: 'uname', text: '내 이름', style: 'margin-top:0' }), uname,
@@ -473,17 +479,29 @@ KINDS.write = function(st, id){ return {
 
 /* ================= lot (제비 뽑기) ================= */
 KINDS.lot = function(st, id){ return {
-  report: function(R){ var a = A(id); R.sections.push({ title: st.title, lines: ['뽑은 달: ' + (a.n ? a.n + '월' : '(뽑지 않음)')] }); },
+  report: function(R){
+    var a = A(id), cal = st.calendar && a.n ? st.calendar[a.n - 1] : null;
+    R.sections.push({ title: st.title, lines: ['뽑은 달: ' + (a.n ? a.n + '월' + (cal ? ' (히브리 달력 ' + cal.name + ' · 양력 대략 ' + cal.greg + ')' : '') : '(뽑지 않음)')] });
+  },
   render: function(v){
     var a = A(id), grid = h('div', { class: 'months' }), tiles = [], res = h('div', { 'aria-live': 'polite' }), busy = false;
     var N = st.months || 12, SP = st.special || N;
     for (var m = 1; m <= N; m++){ var t = h('div', { class: 'mo', text: m + '월' }); tiles.push(t); grid.appendChild(t); }
     var btn = h('button', { class: 'btn pri blk', type: 'button', text: '제비 뽑기', style: 'margin:0' });
+    function calTable(f){
+      var rows = st.calendar.map(function(c, i){
+        return h('div', { class: 'calrow' + (i + 1 === f ? ' me' : '') }, h('span', { class: 'c1', text: (i + 1) + '월' }), h('span', { class: 'c2', text: c.name }), h('span', { class: 'c3', text: '양력 ' + c.greg }), h('span', { class: 'c4', text: c.ref ? '에스더 ' + c.ref : '' }));
+      });
+      return h('details', { class: 'caldet' }, h('summary', { text: '열두 달 대응표 보기' }), h('div', { class: 'cal' }, rows), st.calNote ? h('p', { class: 'small', text: st.calNote }) : null);
+    }
     function finish(f, quiet){
       tiles.forEach(function(t){ t.classList.remove('hot', 'fin'); });
       tiles[f - 1].classList.add('fin'); tiles[SP - 1].classList.add('sp2');
       a.n = f; save(); busy = false; btn.disabled = false; btn.textContent = '다시 뽑기';
-      setKids(res, h('div', { class: 'note' }, h('b', { text: '내 제비는 ' + f + '월! ' }), (st.note || '').replace('{n}', f)));
+      var cal = st.calendar && st.calendar[f - 1], kids = [h('b', { text: '내 제비는 ' + f + '월! ' })];
+      if (cal) kids.push('히브리 달력(성경 기준)으로는 ', h('b', { text: cal.name }), '이고, 양력으로는 대략 ', h('b', { text: cal.greg }), '에 해당해요. ');
+      kids.push((st.note || '').replace('{n}', f));
+      setKids(res, h('div', { class: 'note' }, kids), st.calendar ? calTable(f) : null);
       if (!quiet){ sfx.good(); burstAt(tiles[f - 1], 24, .9); }
       api.next(true);
     }
@@ -763,14 +781,13 @@ KINDS.spectrum = function(st, id){ return {
 /* ================= cards (나눔 카드) ================= */
 KINDS.cards = function(st, id){ return {
   report: function(R){
-    var a = A(id), me = myIdx(st.items.length), lines = [];
+    var a = A(id), ans = a.ans || {}, lines = [];
+    st.items.forEach(function(q, i){ lines.push((i + 1) + '번 질문: ' + q); lines.push('   내 답변: ' + (ans[i] ? ans[i] : '(작성 안 함)')); });
     if (st.chips && a.word) lines.push((st.chips.index + 1) + '번 질문에서 고른 낱말: ' + a.word);
-    lines.push('내 번호(' + (me + 1) + '번) 질문: ' + st.items[me]);
-    lines.push('내 생각 메모: ' + (a.memo ? a.memo : '(작성 안 함)'));
     R.sections.push({ title: '나눔 카드', lines: lines });
   },
   render: function(v){
-    var a = A(id), list = h('div'), me = myIdx(st.items.length);
+    var a = A(id), list = h('div'), me = myIdx(st.items.length); a.ans = a.ans || {};
     st.items.forEach(function(q, i){
       var body = h('div', { class: 'body' }, h('p', { class: 'qt', text: q }));
       if (st.chips && st.chips.index === i){
@@ -786,16 +803,15 @@ KINDS.cards = function(st, id){ return {
         });
         body.appendChild(chips);
       }
-      if (i === me){
-        var memo = h('textarea', { maxlength: '300', placeholder: '내 생각 메모 (이 기기에만 저장돼요)', 'aria-label': '내 생각 메모' });
-        memo.value = a.memo || ''; memo.addEventListener('input', function(){ a.memo = memo.value; save(); }); body.appendChild(memo);
-      }
+      var ta = h('textarea', { maxlength: '400', placeholder: '내 답변을 적어 보세요 (이 기기에만 저장돼요)', 'aria-label': (i + 1) + '번 질문 답변' });
+      ta.value = a.ans[i] || ''; ta.addEventListener('input', function(){ a.ans[i] = ta.value; save(); }); body.appendChild(ta);
       var card = h('div', { class: 'nc' + (i === 0 ? ' open' : '') + (i === me ? ' mine' : ''), style: pvars(i % 5) });
       var hd = h('button', { type: 'button', 'aria-expanded': String(i === 0) }, h('span', { class: 'nb', text: String(i + 1) }), h('span', { text: (i + 1) + '번 질문' }), i === me ? h('span', { class: 'mt', text: '내 질문' }) : null);
       hd.addEventListener('click', function(){ var o = card.classList.toggle('open'); hd.setAttribute('aria-expanded', String(o)); sfx.flip(); });
       add(card, hd, body); list.appendChild(card);
     });
-    add(v, head('나눔 카드', st.title || '질문을 돌려요', st.lead || '내 번호 질문을 조원에게 읽어 주고, 시계 방향으로 한 명씩 답해요. 마지막에 질문한 사람도 답해요.'), list);
+    add(v, head('나눔 카드', st.title || '질문을 돌려요', st.lead || '내 번호 질문을 조원에게 읽어 주고, 시계 방향으로 한 명씩 답해요. 마지막에 질문한 사람도 답해요.'),
+      h('p', { class: 'small', style: 'margin:-6px 0 10px', text: '각 질문 칸을 눌러 열고, 내 답변을 적을 수 있어요. (내 번호 질문은 테두리가 강조돼요)' }), list);
   } }; };
 
 /* ================= done: 결과 저장 · 카톡 제출 ================= */
@@ -883,9 +899,9 @@ function doBlock(c, b, y, draw){
     return hh + 16;
   }
   if (b.t === 'text'){
-    var lines = wrapLines(c, b.text || '(작성 안 함)', F(30, 500), W - 80), hh2 = 26 * 1.5 + 8 + 20 + lines.length * 44 + 20;
-    if (draw){ c.font = F(26, 800); c.fillStyle = '#586A72'; c.fillText(b.label, L + 6, y + 30); rr(c, L, y + 44, W, hh2 - 44, 20); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#DCE3E6'; c.lineWidth = 2; c.stroke();
-      drawLines(c, lines, L + 40, y + 44 + 20, 44, F(30, 500), b.text ? '#1F2A30' : '#9AA6AC'); }
+    var ll = wrapLines(c, b.label, F(26, 800), W - 12), lines = wrapLines(c, b.text || '(작성 안 함)', F(30, 500), W - 80), labH = ll.length * 36 + 8, boxH = 20 + lines.length * 44 + 20, hh2 = labH + boxH;
+    if (draw){ drawLines(c, ll, L + 6, y, 36, F(26, 800), '#586A72'); rr(c, L, y + labH, W, boxH, 20); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#DCE3E6'; c.lineWidth = 2; c.stroke();
+      drawLines(c, lines, L + 40, y + labH + 20, 44, F(30, 500), b.text ? '#1F2A30' : '#9AA6AC'); }
     return hh2 + 16;
   }
   if (b.t === 'fill'){
@@ -913,13 +929,13 @@ function doBlock(c, b, y, draw){
     return hh6 + 16;
   }
   if (b.t === 'months'){
-    var rows = Math.ceil(b.n / 6), hh7 = 30 + rows * 100 + 10 + 40;
+    var rows = Math.ceil(b.n / 6), cap = b.sel ? '내 제비: ' + b.sel + '월' + (b.cal ? ' = ' + b.cal : '') + '  (금색 테두리: 하만의 제비)' : '제비를 뽑지 않았어요', capL = wrapLines(c, cap, F(26, 600), W - 60), hh7 = 30 + rows * 100 + 10 + capL.length * 36 + 20;
     if (draw){ rr(c, L, y, W, hh7, 24); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#DCE3E6'; c.lineWidth = 2; c.stroke();
       var cw = (W - 60 - 5 * 14) / 6;
       for (var m = 1; m <= b.n; m++){ var r2 = Math.floor((m - 1) / 6), c2 = (m - 1) % 6, x3 = L + 30 + c2 * (cw + 14), y3 = y + 30 + r2 * 100; rr(c, x3, y3, cw, 80, 16);
         c.fillStyle = b.sel === m ? th[0] : '#F4F6F7'; c.fill(); if (b.special === m){ c.lineWidth = 5; c.strokeStyle = '#C99A1B'; c.stroke(); }
         c.fillStyle = b.sel === m ? '#fff' : '#586A72'; c.font = F(30, 800); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m + '월', x3 + cw / 2, y3 + 40); }
-      c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = F(26, 600); c.fillStyle = '#6B7A82'; c.fillText(b.sel ? '내 제비: ' + b.sel + '월 (금색 테두리: 하만의 제비)' : '제비를 뽑지 않았어요', L + 30, y + hh7 - 18); }
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic'; drawLines(c, capL, L + 30, y + 30 + rows * 100 + 4, 36, F(26, 600), '#6B7A82'); }
     return hh7 + 16;
   }
   if (b.t === 'chip'){
@@ -995,7 +1011,7 @@ function downloadBlob(blob, name){
 var IMAGERS = {};
 function secTag(st){ return st.type === 'cards' ? '나눔' : '활동 ' + st._no; }
 IMAGERS.write = function(B, st, id){ var f = A(id).f || {}; B.sec(secTag(st), st.tagName); st.fields.forEach(function(fl, i){ B.text(fl.label, f[i] || ''); }); };
-IMAGERS.lot = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.months({ n: st.months || 12, sel: a.n || 0, special: st.special || 12 }); };
+IMAGERS.lot = function(B, st, id){ var a = A(id), cal = st.calendar && a.n ? st.calendar[a.n - 1] : null; B.sec(secTag(st), st.tagName); B.months({ n: st.months || 12, sel: a.n || 0, special: st.special || 12, cal: cal ? '히브리 달력 ' + cal.name + ' · 양력 대략 ' + cal.greg : '' }); };
 IMAGERS.quiz = function(B, st, id){
   var a = A(id), q = a.q || {}; B.sec(secTag(st), st.tagName);
   st.items.forEach(function(it, i){ var s = q[i] || {}; B.qa({ n: i + 1, q: '초성 ' + it.c + ' · ' + it.q, mine: s.ok ? it.a[0] : (s.last || (s.shown ? '(정답 보기)' : '')), ans: it.a[0], ok: s.ok ? true : (s.last && !s.shown ? false : (s.shown ? false : null)), note: s.shown ? '정답 보기를 사용했어요' : '' }); });
@@ -1012,10 +1028,9 @@ IMAGERS.order = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName
 IMAGERS.vote = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.text('내 선택', a.pick != null ? st.options[a.pick] : ''); };
 IMAGERS.spectrum = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.scale({ title: st.title, pos: a.pick != null ? a.pick : null, left: st.left, right: st.right }); };
 IMAGERS.cards = function(B, st, id){
-  var a = A(id), me = myIdx(st.items.length); B.sec(secTag(st), '나눔 카드');
-  B.text('내 번호(' + (me + 1) + '번) 질문', st.items[me]);
+  var a = A(id), ans = a.ans || {}; B.sec(secTag(st), '나눔 카드');
+  st.items.forEach(function(q, i){ B.text((i + 1) + '번 질문 · ' + q, ans[i] || ''); });
   if (st.chips && a.word) B.chip((st.chips.index + 1) + '번 질문에서 고른 낱말', a.word);
-  B.text('내 생각 메모', a.memo || '');
 };
 function oxImage(st, item, k, id){ return function(B){
   var a = A(id); if (k === 0) B.sec(secTag(st), st.tagName);
@@ -1037,17 +1052,25 @@ function doneStep(){ return { report: function(){}, render: function(v){
     } else copyText(cur.text, function(ok){ sfx.good(); msg.textContent = ok ? '결과를 복사했어요. 카톡을 열어 진행자에게 붙여넣기 해 주세요.' : '복사할 수 없어요. 아래 “결과 보기”의 글을 길게 눌러 복사해 주세요.'; });
   });
   var imgBox = h('div', { class: 'imgprev' });
-  var imgSave = h('button', { class: 'btn blk', type: 'button', text: '완성된 활동지를 이미지로 저장 (PNG)' });
+  var imgSave = h('button', { class: 'btn blk', type: 'button', text: INAPP ? '완성된 활동지 이미지 만들기 (길게 눌러 저장)' : '완성된 활동지를 이미지로 저장 (PNG)' });
   var imgShare = h('button', { class: 'btn blk', type: 'button', text: '활동지 이미지를 카톡으로 공유' });
   var urls = [];
   function showPreview(blobs){ urls.forEach(function(u){ URL.revokeObjectURL(u); }); urls = []; setKids(imgBox); blobs.forEach(function(b, i){ var u = URL.createObjectURL(b); urls.push(u); imgBox.appendChild(h('img', { src: u, alt: '완성된 활동지 이미지 ' + (i + 1), style: 'width:100%;border:1.5px solid var(--line);border-radius:12px;margin:6px 0' })); }); show_(imgBox, true); }
   function show_(n, on){ n.style.display = on ? '' : 'none'; } show_(imgBox, false);
+  function showPreviewData(list){ setKids(imgBox); list.forEach(function(u, i){ imgBox.appendChild(h('img', { src: u, alt: '완성된 활동지 이미지 ' + (i + 1), style: 'width:100%;border:1.5px solid var(--line);border-radius:12px;margin:6px 0' })); }); show_(imgBox, true); }
   imgSave.addEventListener('click', function(){
     msg.textContent = '이미지를 만드는 중…';
+    if (INAPP){
+      /* 앱 안 브라우저는 파일 저장(다운로드)을 막는 경우가 많아, 화면에 이미지를 보여 주고 길게 눌러 저장하게 한다 */
+      setTimeout(function(){ try { showPreviewData(makeCanvases().map(function(cv){ return cv.toDataURL('image/png'); })); sfx.good();
+        msg.textContent = '앱 안에서는 파일 저장이 막혀 있어요. 아래 이미지를 길게 눌러 “이미지 저장”을 누르거나, 위의 “다른 브라우저로 열기”로 크롬 등에서 다시 열어 저장해 주세요.'; } catch (e) { msg.textContent = '이미지를 만들지 못했어요: ' + e.message; } }, 30);
+      return;
+    }
     canvasBlobs().then(function(blobs){ blobs.forEach(function(b, i){ setTimeout(function(){ downloadBlob(b, imgName(i, blobs.length)); }, i * 600); }); showPreview(blobs); sfx.good();
       msg.textContent = '이미지 ' + blobs.length + '장을 저장했어요. 저장이 안 되면 아래 이미지를 길게 눌러 저장하세요.'; }, function(e){ msg.textContent = '이미지를 만들지 못했어요: ' + e.message; });
   });
   imgShare.addEventListener('click', function(){
+    if (INAPP){ imgSave.click(); return; }
     msg.textContent = '이미지를 만드는 중…';
     canvasBlobs().then(function(blobs){
       var files = []; try { files = blobs.map(function(b, i){ return new File([b], imgName(i, blobs.length), { type: 'image/png' }); }); } catch (e) {}
@@ -1060,6 +1083,8 @@ function doneStep(){ return { report: function(){}, render: function(v){
     }, function(e){ msg.textContent = '이미지를 만들지 못했어요: ' + e.message; });
   });
   var saveBtn = h('button', { class: 'btn blk', type: 'button', text: '결과 글을 파일로 저장 (.txt)' });
+  if (INAPP) saveBtn.style.display = 'none';
+  var appBox = INAPP ? h('div', { class: 'banner', style: 'margin:12px 0 0' }, h('b', { text: '앱 안에서 열었어요. ' }), '파일 저장이 막힐 수 있어요. ', KAKAO ? h('button', { class: 'btn blk', type: 'button', style: 'margin:10px 0 0', text: '다른 브라우저로 열기', onclick: openExternal }) : '메뉴(⋮)에서 “다른 브라우저로 열기”를 눌러 주세요.') : null;
   saveBtn.addEventListener('click', function(){ downloadText(buildReport().text, fileName()); sfx.good(); msg.textContent = '“' + fileName() + '” 파일로 저장했어요. 다운로드 폴더(또는 파일 앱)를 확인해 주세요.'; });
   var copyBtn = h('button', { class: 'btn blk', type: 'button', text: '결과 복사' });
   copyBtn.addEventListener('click', function(){ copyText(buildReport().text, function(ok){ sfx.pick(); msg.textContent = ok ? '복사했어요.' : '복사할 수 없어요. 아래 글을 길게 눌러 복사해 주세요.'; }); });
@@ -1069,7 +1094,7 @@ function doneStep(){ return { report: function(){}, render: function(v){
     parts.length ? h('div', { class: 'stats' }, parts) : null,
     outro.next ? h('div', { class: 'note' }, h('b', { text: '이어서 ' }), outro.next) : null,
     h('div', { class: 'card', style: 'margin-bottom:14px' }, h('b', { text: '내 결과 제출·저장' }),
-      h('p', { class: 'small', style: 'margin:2px 0 12px', text: '버튼을 눌러야만 결과가 보내져요. 자동으로 전송되지 않아요.' }), imgSave, imgShare, shareBtn, saveBtn, copyBtn, msg, imgBox),
+      h('p', { class: 'small', style: 'margin:2px 0 12px', text: '버튼을 눌러야만 결과가 보내져요. 자동으로 전송되지 않아요.' }), appBox, imgSave, imgShare, shareBtn, saveBtn, copyBtn, msg, imgBox),
     h('details', null, h('summary', { text: '보내질 결과 보기' }), h('pre', { class: 'rep', text: rep.text })),
     h('button', { class: 'btn blk', type: 'button', text: '처음부터 다시 하기', onclick: function(){ var k = S; lsDel(KEY); S = fresh({ me: k.me, name: k.name }); go(0, -1); } }),
     h('button', { class: 'skip', type: 'button', style: 'display:block;margin:0 auto', text: '이 기기의 내 기록 지우기', onclick: function(){ lsDel(KEY); toast('기록을 지웠어요'); } }));
