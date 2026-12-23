@@ -32,10 +32,10 @@ THEME_LIGHT = {
     'teal': '#DDF1F3', 'crimson': '#FBE4E8', 'navy': '#E1EAF8', 'rose': '#FBE3EF', 'indigo': '#E9E5F8',
     'orange': '#FDEBD6', 'green': '#E0F3E7', 'plum': '#F2E3F7', 'purple': '#EDE7F7', 'gold': '#FFF1CC',
 }
-TYPES = ['write', 'lot', 'quiz', 'ox', 'blanks', 'match', 'order', 'vote', 'spectrum', 'cards', 'bubble']
+TYPES = ['write', 'lot', 'quiz', 'ox', 'blanks', 'match', 'order', 'vote', 'spectrum', 'cards', 'bubble', 'draw']
 PERSON = ['#E0474C', '#F2A33A', '#34A56F', '#3B82D6', '#8B5CD6']
 LET = ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ']
-REF_RE = re.compile(r'^\d{1,2}:\d{1,3}(?:[-–]\d{1,3})?(?:,\s?(?:\d{1,2}:)?\d{1,3}(?:[-–]\d{1,3})?)*$')
+REF_RE = re.compile(r'^\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?(?:,\s?(?:\d{1,2}:)?\d{1,3}(?:[-–]\d{1,3})?)*$')
 
 
 # ------------------------------------------------------------------ 점검
@@ -53,10 +53,10 @@ def check_chapter(ch, fname):
             E('필수 항목 없음: %s' % k)
     if errs:
         return errs, warns
-    m = re.match(r'ch(\d+)\.json$', os.path.basename(fname))
-    if not m or int(m.group(1)) != ch['num']:
+    m = re.match(r'(?:b(\d\d)_)?ch(\d+)\.json$', os.path.basename(fname))
+    if not m or int(m.group(2)) != ch['num'] or int(m.group(1) or 17) != ch.get('bookNo', 17):
         E('파일 이름(chN.json)과 num(%s)이 다릅니다' % ch['num'])
-    if not (1 <= ch['num'] <= 99):
+    if not (1 <= ch['num'] <= 150):
         E('num 범위 오류')
     if ch['theme'] not in THEMES:
         E('theme 은 %s 중 하나여야 합니다' % ', '.join(THEMES))
@@ -164,7 +164,7 @@ def check_chapter(ch, fname):
 
 def load_chapters():
     chs = {}
-    for f in sorted(glob.glob(os.path.join(ROOT, 'chapters', 'ch*.json'))):
+    for f in sorted(glob.glob(os.path.join(ROOT, 'chapters', 'ch*.json')) + glob.glob(os.path.join(ROOT, 'chapters', 'b??_ch*.json'))):
         try:
             with open(f, encoding='utf-8') as fh:
                 ch = json.load(fh)
@@ -215,12 +215,17 @@ def js_json(obj):
     return s.replace('</', '<\\/').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
 
 
+def slug(ch):
+    no = ch.get('bookNo', 17)
+    return ('' if no == 17 else 'b%02d_' % no) + 'ch%d' % ch['num']
+
+
 def build_html(ch):
     with open(os.path.join(ROOT, 'engine', 'template.html'), encoding='utf-8') as fh:
         t = fh.read()
     data = {k: v for k, v in ch.items() if k != 'guide'}
     t = t.replace('/*__DATA__*/{}', js_json(data), 1)
-    t = t.replace('__TITLE__', H.escape('에스더 %d장 도입 활동' % ch['num']))
+    t = t.replace('__TITLE__', H.escape('%s %d장 도입 활동' % (ch.get('book', '에스더'), ch['num'])))
     t = t.replace('__THEME_COLOR__', THEMES[ch['theme']])
     return t
 
@@ -248,7 +253,7 @@ def node_check(js_text, name):
 
 def build_index(chs, pdfs):
     items = []
-    by_num = {ch['num']: ch for ch in chs.values()}
+    by_num = {ch['num']: ch for ch in chs.values() if ch.get('bookNo', 17) == 17}
     for n in range(1, 11):
         if n in by_num:
             ch = by_num[n]
@@ -257,6 +262,9 @@ def build_index(chs, pdfs):
                          % (n, n, n, H.escape(ch['title']), H.escape(ch['sub']), pdf))
         else:
             items.append('<li class="off item" aria-disabled="true"><span class="n">%d</span><span>%d장<small>준비 중</small></span></li>' % (n, n))
+    for ch in sorted((c for c in chs.values() if c.get('bookNo', 17) != 17), key=lambda c: (c['bookNo'], c['num'])):
+        items.append('<li><a class="item" href="%s.html"><span class="n">%d</span><span>%s %d장 · %s<small>%s</small></span></a></li>'
+                     % (slug(ch), ch['num'], H.escape(ch.get('book', '')), ch['num'], H.escape(ch['title']), H.escape(ch['sub'])))
     return INDEX_TMPL.replace('__ITEMS__', '\n'.join(items))
 
 
@@ -430,6 +438,8 @@ def print_sections(ch, for_guide=False):
                 e(st['title']), ''.join('<div>%d</div>' % i for i in range(1, 6)), e(st['left']), e(st['right']))
             if st.get('note'):
                 body += '<p class="note">%s%s</p>' % (('에스더 %s ' % e(st['noteRef'])) if st.get('noteRef') else '', e(st['note']))
+        elif t == 'draw':
+            body = '<div style="height:70mm;border:1px dashed #888"></div><div class="line"></div>'
         elif t == 'bubble':
             body = '<p>%s</p><div class="field"><b>%s</b>%s</div>' % (
                 ' &nbsp; '.join('□ %s %s' % (e(f['e']), e(f['label'])) for f in st['faces']), e(st['label']), '<div class="line"></div>' * 3)
@@ -441,7 +451,7 @@ def print_sections(ch, for_guide=False):
     return '\n'.join(out)
 
 
-def print_html(ch, for_guide=False):
+def _print_html(ch, for_guide=False):
     dark, light, main = THEME_DARK[ch['theme']], THEME_LIGHT[ch['theme']], THEMES[ch['theme']]
     badges = ''.join('<span class="pb" style="background:%s">%d</span>' % (PERSON[i], i + 1) for i in range(5))
     mins = sum(s.get('mins', 0) for s in ch['steps'])
@@ -468,6 +478,10 @@ def print_html(ch, for_guide=False):
             e(ch['ref']), mins, badges) + print_sections(ch) + '<p class="foot">에스더 %d장 · 도입 활동지 · 번호마다 자기 색 펜으로 표시해요.</p>' % ch['num']
     return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>%s</title><style>%s</style></head><body>%s</body></html>' % (e(title), css, body)
 
+
+
+def print_html(ch, for_guide=False):
+    return _print_html(ch, for_guide).replace('에스더', H.escape(ch.get('book', '에스더')))
 
 def find_chrome():
     c = os.environ.get('CHROME_BIN')
@@ -517,9 +531,9 @@ def main():
         for w in warns:
             print('주의 ' + w)
         all_err += errs
-        if ch.get('num') in nums:
+        if (ch.get('bookNo', 17), ch.get('num')) in nums:
             all_err.append('%s: 장 번호 %s 중복' % (os.path.basename(f), ch.get('num')))
-        nums.add(ch.get('num'))
+        nums.add((ch.get('bookNo', 17), ch.get('num')))
     if all_err:
         print('\n점검 실패 (%d건):' % len(all_err))
         for x in all_err:
@@ -530,9 +544,9 @@ def main():
     built = {}
     for f, ch in chs.items():
         html_text = build_html(ch)
-        if not node_check(extract_js(html_text), 'ch%d' % ch['num']):
+        if not node_check(extract_js(html_text), slug(ch)):
             sys.exit(1)
-        built[ch['num']] = html_text
+        built[slug(ch)] = html_text
     tool = os.path.join(ROOT, 'tools', 'deploy-tool.html')
     if os.path.exists(tool):
         with open(tool, encoding='utf-8') as fh:
@@ -547,9 +561,9 @@ def main():
     os.makedirs(DIST)
     open(os.path.join(DIST, '.nojekyll'), 'w').close()
     for n, t in built.items():
-        with open(os.path.join(DIST, 'ch%d.html' % n), 'w', encoding='utf-8') as fh:
+        with open(os.path.join(DIST, n + '.html'), 'w', encoding='utf-8') as fh:
             fh.write(t)
-        print('빌드: dist/ch%d.html (%d KB)' % (n, len(t.encode('utf-8')) // 1024))
+        print('빌드: dist/%s.html (%d KB)' % (n, len(t.encode('utf-8')) // 1024))
 
     pdfs = set()
     if want_pdf:
@@ -557,18 +571,18 @@ def main():
             shutil.rmtree(os.path.join(OUT, 'print'))
         os.makedirs(os.path.join(OUT, 'print'))
         for f, ch in chs.items():
-            n = ch['num']
-            sheet = os.path.join(OUT, 'print', 'ch%d.html' % n)
-            guide = os.path.join(OUT, 'print', 'ch%d_guide.html' % n)
+            n = slug(ch)
+            sheet = os.path.join(OUT, 'print', '%s.html' % n)
+            guide = os.path.join(OUT, 'print', '%s_guide.html' % n)
             with open(sheet, 'w', encoding='utf-8') as fh:
                 fh.write(print_html(ch))
             with open(guide, 'w', encoding='utf-8') as fh:
                 fh.write(print_html(ch, True))
-            ok1 = chrome_pdf(sheet, os.path.join(DIST, 'pdf', 'ch%d.pdf' % n))
-            ok2 = chrome_pdf(guide, os.path.join(OUT, 'guides', 'ch%d_guide.pdf' % n))
+            ok1 = chrome_pdf(sheet, os.path.join(DIST, 'pdf', '%s.pdf' % n))
+            ok2 = chrome_pdf(guide, os.path.join(OUT, 'guides', '%s_guide.pdf' % n))
             if ok1:
-                pdfs.add(n)
-            print('PDF %d장: 활동지 %s / 정답집 %s' % (n, '완료' if ok1 else '실패', '완료' if ok2 else '실패'))
+                pdfs.add(ch['num'] if ch.get('bookNo', 17) == 17 else n)
+            print('PDF %s: 활동지 %s / 정답집 %s' % (n, '완료' if ok1 else '실패', '완료' if ok2 else '실패'))
         if not pdfs:
             print('ERROR: PDF 를 하나도 만들지 못했습니다')
             sys.exit(1)

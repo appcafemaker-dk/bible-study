@@ -227,10 +227,12 @@ details{margin:0 0 14px}summary{font-weight:800;padding:8px 0;cursor:pointer}
 (function(){
 'use strict';
 var CH = /*__DATA__*/{};
+var BK = CH.book || '에스더';
+var SL = (CH.bookNo && CH.bookNo !== 17 ? 'b' + ('0' + CH.bookNo).slice(-2) + '_' : '') + 'ch' + CH.num;
 
 /* ================= 편집 모드: 주소에 ?edit=1 ================= */
 var EDIT = /[?&]edit=1(&|$)/.test(location.search);
-var EDKEY = 'esther-ch' + CH.num + '-edit';
+var EDKEY = (SL.charAt(0) === 'b' ? SL : 'esther-ch' + CH.num) + '-edit';
 var BASE = JSON.parse(JSON.stringify(CH));   /* 배포된 내용 */
 function pget(o, p){ for (var i = 0; i < p.length; i++){ if (o == null || !Object.prototype.hasOwnProperty.call(o, p[i])) return undefined; o = o[p[i]]; } return o; }
 function pset(o, p, v){ var cur = pget(o, p); if (cur === undefined || typeof cur !== typeof v || typeof v === 'object') return false; pget(o, p.slice(0, -1))[p[p.length - 1]] = v; return true; }
@@ -290,7 +292,7 @@ var THEMES = {
   green: ['#2B7A4B', '#1F5A37', '#E0F3E7'], plum: ['#7A2F8F', '#5B216C', '#F2E3F7'], purple: ['#3E2A6B', '#2D1E4F', '#EDE7F7'], gold: ['#8A5A00', '#664200', '#FFF1CC']
 };
 (function(){ var t = THEMES[CH.theme] || THEMES.crimson, r = document.documentElement.style; r.setProperty('--m', t[0]); r.setProperty('--md', t[1]); r.setProperty('--ml', t[2]); })();
-$('#ttl').textContent = CH.tabTitle || ('에스더 ' + CH.num + '장');
+$('#ttl').textContent = CH.tabTitle || (BK + ' ' + CH.num + '장');
 
 /* ================= sound ================= */
 var AC = null, soundOn = lsGet('esther-snd') !== '0';
@@ -384,7 +386,7 @@ $('#snd').addEventListener('click', function(){
 });
 
 /* ================= state / engine ================= */
-var KEY = 'esther-ch' + CH.num + '-v1' + (EDIT ? '-preview' : '');
+var KEY = (CH.bookNo && CH.bookNo !== 17 ? 'b' + CH.bookNo + '-' : 'esther-') + 'ch' + CH.num + '-v1' + (EDIT ? '-preview' : '');
 function fresh(keep){ return { me: keep ? keep.me : null, name: keep ? keep.name : '', step: 0, ans: {} }; }
 var S = fresh();
 function A(id){ return S.ans[id] || (S.ans[id] = {}); }
@@ -404,6 +406,7 @@ function render(dir){
   setKids(stage, view);
   try { window.scrollTo(0, 0); } catch (e) {}
   $('#pbar').style.width = (S.step / (STEPS.length - 1) * 100) + '%';
+  if (CH.__preview) parent.postMessage({ step: S.step }, '*');
 }
 function go(n, dir){ S.step = Math.max(0, Math.min(STEPS.length - 1, n)); save(); render(dir == null ? 1 : dir); }
 btnNext.addEventListener('click', function(){ sfx.tap(); if (S.step < STEPS.length - 1) go(S.step + 1, 1); });
@@ -439,7 +442,7 @@ var KINDS = {}, IMAGERS_BUBBLE;
 /* ================= start ================= */
 function startStep(){ return { report: function(){}, render: function(v){
   var hero = CH.hero || {};
-  var flip = flipCard(hero.front || ('에스더 ' + CH.num + '장'), hero.frontSub, hero.back || '', hero.backSub, false);
+  var flip = flipCard(hero.front || (BK + ' ' + CH.num + '장'), hero.frontSub, hero.back || '', hero.backSub, false);
   flip.addEventListener('click', function(){ flipIt(flip); sfx.flip(); });
   timers.push(setInterval(function(){ flipIt(flip); }, 2800));
   var kakao = INAPP;
@@ -467,7 +470,7 @@ function startStep(){ return { report: function(){}, render: function(v){
       h('button', { class: 'btn blk', type: 'button', text: '새로 시작', style: 'margin-bottom:0', onclick: function(){ lsDel(KEY); S = fresh(); render(1); } }));
   }
   add(v, h('div', { class: 'hero' }, flip),
-    h('span', { class: 'tag', text: '에스더 ' + CH.num + '장 도입 활동' }),
+    h('span', { class: 'tag', text: BK + ' ' + CH.num + '장 도입 활동' }),
     h('h1', { text: CH.title }), h('p', { class: 'lead', text: CH.sub || '' }),
     h('div', { class: 'facts' }, h('span', { class: 'chip', text: '약 ' + CH.minutes + '분' }), h('span', { class: 'chip', text: '로그인 없음' }), h('span', { class: 'chip', text: '내용은 이 기기에만 저장' })),
     kakao ? h('div', { class: 'banner' }, h('b', { text: '지금 앱 안에서 열었어요. ' }), '소리와 이미지·파일 저장이 막힐 수 있어요. ', KAKAO ? h('button', { class: 'btn blk', type: 'button', style: 'margin:10px 0 0', text: '다른 브라우저로 열기', onclick: openExternal }) : '메뉴(⋮)에서 “다른 브라우저로 열기”를 눌러 주세요.') : null,
@@ -524,7 +527,7 @@ KINDS.lot = function(st, id){ return {
     var btn = h('button', { class: 'btn pri blk', type: 'button', text: '제비 뽑기', style: 'margin:0' });
     function calTable(f){
       var rows = st.calendar.map(function(c, i){
-        return h('div', { class: 'calrow' + (i + 1 === f ? ' me' : '') }, h('span', { class: 'c1', text: (i + 1) + '월' }), h('span', { class: 'c2', text: c.name }), h('span', { class: 'c3', text: '양력 ' + c.greg }), h('span', { class: 'c4', text: c.ref ? '에스더 ' + c.ref : '' }));
+        return h('div', { class: 'calrow' + (i + 1 === f ? ' me' : '') }, h('span', { class: 'c1', text: (i + 1) + '월' }), h('span', { class: 'c2', text: c.name }), h('span', { class: 'c3', text: '양력 ' + c.greg }), h('span', { class: 'c4', text: c.ref ? BK + ' ' + c.ref : '' }));
       });
       return h('details', { class: 'caldet' }, h('summary', { text: '열두 달 대응표 보기' }), h('div', { class: 'cal' }, rows), st.calNote ? h('p', { class: 'small', text: st.calNote }) : null);
     }
@@ -709,7 +712,7 @@ KINDS.match = function(st, id){ return {
     }
     function mark(li, ri){
       [nodesL[li], nodesR[ri]].forEach(function(n){ n.classList.remove('sel'); n.classList.add('done'); n.setAttribute('style', pvars(li % 5)); n.disabled = true; });
-      if (!nodesR[ri].querySelector('.ref')) nodesR[ri].insertBefore(h('span', { class: 'ref', text: '에스더 ' + nodesR[ri]._ref }), nodesR[ri].querySelector('.dot'));
+      if (!nodesR[ri].querySelector('.ref')) nodesR[ri].insertBefore(h('span', { class: 'ref', text: BK + ' ' + nodesR[ri]._ref }), nodesR[ri].querySelector('.dot'));
     }
     function clearSel(){ if (sel){ (sel.side === 'l' ? nodesL : nodesR)[sel.idx].classList.remove('sel'); sel = null; } }
     function pick(side, idx){
@@ -804,7 +807,7 @@ KINDS.bubble = function(st, id){ return {
     var a = A(id), btns = [];
     var say = h('div', { class: 'say', 'aria-hidden': 'true' }), big = h('div', { class: 'bigface', 'aria-hidden': 'true' });
     var ta = h('textarea', { id: id + 'say', maxlength: String(st.maxlength || 100), placeholder: st.placeholder || '' });
-    var faces = h('div', { class: 'faces', role: 'group', 'aria-label': '에스더의 표정' });
+    var faces = h('div', { class: 'faces', role: 'group', 'aria-label': (st.faceLabel || (CH.bookNo ? '표정' : '에스더의 표정')) });
     function paint(){
       btns.forEach(function(b, j){ b.setAttribute('aria-pressed', String(a.face === j)); });
       big.textContent = a.face != null && st.faces[a.face] ? st.faces[a.face].e : '❔';
@@ -821,7 +824,7 @@ KINDS.bubble = function(st, id){ return {
       h('label', { class: 'f', text: '표정 고르기' }), faces, h('label', { class: 'f', for: id + 'say', text: st.label }), ta);
     paint();
   } }; };
-IMAGERS_BUBBLE = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.text('에스더의 표정', faceText(st, a)); B.text(st.label, a.text || ''); };
+IMAGERS_BUBBLE = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.text((st.faceLabel || (CH.bookNo ? '표정' : '에스더의 표정')), faceText(st, a)); B.text(st.label, a.text || ''); };
 
 /* ================= spectrum ================= */
 KINDS.spectrum = function(st, id){ return {
@@ -836,7 +839,7 @@ KINDS.spectrum = function(st, id){ return {
         var old = b.querySelector('.me'); if (old) b.removeChild(old);
         if (j === i && S.me != null) b.appendChild(h('span', { class: 'me', style: 'background:' + PC[S.me], text: String(S.me + 1) }));
       });
-      setKids(info, st.note ? h('div', { class: 'note' }, h('b', { text: (st.noteRef ? '에스더 ' + st.noteRef + ' ' : '') }), st.note) : null);
+      setKids(info, st.note ? h('div', { class: 'note' }, h('b', { text: (st.noteRef ? BK + ' ' + st.noteRef + ' ' : '') }), st.note) : null);
       api.next(true); if (!quiet){ sfx.pick(); burstAt(btns[i], 12, .6); }
     }
     for (var i = 0; i < 5; i++) (function(i){
@@ -889,14 +892,14 @@ function buildReport(){
   var R = Rnew(); STEPS.forEach(function(s){ if (s.report) s.report(R); });
   var d = new Date(), when = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   var got = 0, tot = 0; R.parts.forEach(function(p){ got += p.got; tot += p.total; });
-  var L = ['[에스더 ' + CH.num + '장 도입 활동 결과]', '이름: ' + S.name + ' (' + (S.me + 1) + '번)', '작성 시각: ' + when, '', '■ 점수',
+  var L = ['[' + BK + ' ' + CH.num + '장 도입 활동 결과]', '이름: ' + S.name + ' (' + (S.me + 1) + '번)', '작성 시각: ' + when, '', '■ 점수',
     tot ? '- 총점: ' + got + ' / ' + tot : '- 점수가 있는 활동 없음'];
   R.parts.forEach(function(p){ L.push('- ' + p.label + ': ' + p.got + ' / ' + p.total); });
   R.tries.forEach(function(t){ L.push('- ' + t.label + ': ' + t.n + '번'); });
   R.sections.forEach(function(sec){ L.push('', '■ ' + sec.title); sec.lines.forEach(function(x){ L.push(x); }); });
   return { text: L.join('\n'), got: got, tot: tot, R: R };
 }
-function fileName(){ return '에스더' + CH.num + '장_' + (S.name || '이름') .replace(/[\\/:*?"<>|\s]/g, '') + '_결과.txt'; }
+function fileName(){ return BK + CH.num + '장_' + (S.name || '이름') .replace(/[\\/:*?"<>|\s]/g, '') + '_결과.txt'; }
 function copyText(t, onDone){
   function fallback(){
     var ta = h('textarea', { style: 'position:fixed;left:-9999px;top:0', 'aria-hidden': 'true' }); ta.value = t; document.body.appendChild(ta);
@@ -1041,7 +1044,7 @@ function makeCanvases(){
     if (pi === 0){
       c.fillStyle = th[1]; c.fillRect(0, 0, IMG_W, hdrH); c.fillStyle = '#C99A1B'; c.fillRect(0, hdrH, IMG_W, 8);
       [[IMG_W - 90, 70, 26], [IMG_W - 170, 140, 16], [IMG_W - 60, 190, 12]].forEach(function(s){ c.fillStyle = '#F6D77A'; c.beginPath(); for (var k = 0; k < 8; k++){ var a = Math.PI / 4 * k - Math.PI / 2, rad = k % 2 ? s[2] * .38 : s[2]; c.lineTo(s[0] + rad * Math.cos(a), s[1] + rad * Math.sin(a)); } c.closePath(); c.fill(); });
-      c.font = F(30, 800); c.fillStyle = '#F6D77A'; c.fillText('에스더 ' + CH.num + '장 도입 활동 결과', L, 80);
+      c.font = F(30, 800); c.fillStyle = '#F6D77A'; c.fillText(BK + ' ' + CH.num + '장 도입 활동 결과', L, 80);
       drawLines(c, tl, L, 100, 66, F(54, 800), '#fff');
       var ny = 100 + tl.length * 66 + 30; c.fillStyle = PC[S.me == null ? 0 : S.me]; c.beginPath(); c.arc(L + 30, ny + 28, 30, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.font = F(34, 800); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String((S.me || 0) + 1), L + 30, ny + 28); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       var d = new Date(); c.font = F(38, 800); c.fillStyle = '#fff'; c.fillText(S.name + '  ·  ' + ((S.me || 0) + 1) + '번', L + 76, ny + 40);
@@ -1055,7 +1058,7 @@ function makeCanvases(){
       } else y += 10;
     } else y = 40;
     pg.items.forEach(function(it){ doBlock(c, it.b, y, true); y += it.h; });
-    c.font = F(24, 500); c.fillStyle = '#9AA6AC'; c.textAlign = 'center'; c.fillText('에스더 ' + CH.num + '장 도입 활동 · ' + S.name + ' · ' + (pages.length > 1 ? (pi + 1) + ' / ' + pages.length : '완료'), IMG_W / 2, cv.height - 40); c.textAlign = 'left';
+    c.font = F(24, 500); c.fillStyle = '#9AA6AC'; c.textAlign = 'center'; c.fillText(BK + ' ' + CH.num + '장 도입 활동 · ' + S.name + ' · ' + (pages.length > 1 ? (pi + 1) + ' / ' + pages.length : '완료'), IMG_W / 2, cv.height - 40); c.textAlign = 'left';
     return cv;
   });
 }
@@ -1070,7 +1073,7 @@ function canvasBlobs(){
     });
   })).then(function(bl){ imgCache = { key: key, blobs: bl }; return bl; });
 }
-function imgName(i, n){ return '에스더' + CH.num + '장_' + (S.name || '이름').replace(/[\\/:*?"<>|\s]/g, '') + '_활동지' + (n > 1 ? '_' + (i + 1) : '') + '.png'; }
+function imgName(i, n){ return BK + CH.num + '장_' + (S.name || '이름').replace(/[\\/:*?"<>|\s]/g, '') + '_활동지' + (n > 1 ? '_' + (i + 1) : '') + '.png'; }
 function downloadBlob(blob, name){
   if (navigator.msSaveOrOpenBlob){ navigator.msSaveOrOpenBlob(blob, name); return; }
   var url = URL.createObjectURL(blob), a = h('a', { href: url, download: name, style: 'display:none' });
@@ -1098,6 +1101,26 @@ IMAGERS.order = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName
 IMAGERS.vote = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.text('내 선택', voteText(st, a)); };
 IMAGERS.spectrum = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.scale({ title: st.title, pos: a.pick != null ? a.pick : null, left: st.left, right: st.right }); };
 IMAGERS.bubble = function(B, st, id){ IMAGERS_BUBBLE(B, st, id); };
+KINDS.draw = function(st, id){ return {
+  report: function(R){ var a = A(id); R.sections.push({ title: st.title, lines: ['그림: ' + (a.img ? '그렸어요 (화면에서 보여 주세요)' : '(없음)'), (st.label || '한 줄 설명') + ': ' + (a.text || '(작성 안 함)')] }); },
+  render: function(v){
+    var a = A(id), down = false;
+    var c = h('canvas', { width: '600', height: '450', 'aria-label': '그림 칸', style: 'width:100%;background:#fff;border:2px dashed var(--m);border-radius:16px;touch-action:none' });
+    var x = c.getContext('2d'); x.lineWidth = 7; x.lineCap = 'round'; x.strokeStyle = '#222';
+    if (a.img){ var im = new Image(); im.onload = function(){ x.drawImage(im, 0, 0); }; im.src = a.img; }
+    function pt(e){ var r = c.getBoundingClientRect(); return [(e.clientX - r.left) * 600 / r.width, (e.clientY - r.top) * 450 / r.height]; }
+    function ok(){ api.next(!!(a.img || a.text)); }
+    c.addEventListener('pointerdown', function(e){ down = true; c.setPointerCapture(e.pointerId); var p = pt(e); x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[0] + .1, p[1]); x.stroke(); });
+    c.addEventListener('pointermove', function(e){ if (!down) return; var p = pt(e); x.lineTo(p[0], p[1]); x.stroke(); });
+    function up(){ if (!down) return; down = false; a.img = c.toDataURL('image/png'); save(); ok(); }
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    var wipe = h('button', { class: 'btn', type: 'button', text: '지우기' }); wipe.addEventListener('click', function(){ x.clearRect(0, 0, 600, 450); delete a.img; save(); ok(); });
+    var t = h('input', { type: 'text', id: id + 't', maxlength: '80', placeholder: st.placeholder || '', value: a.text || '' }); t.addEventListener('input', function(){ a.text = t.value; save(); ok(); });
+    add(v, head('활동 ' + st._no + ' · ' + st.tagName, st.title, st.lead), c, wipe, h('label', { class: 'f', for: id + 't', text: st.label || '한 줄 설명' }), t);
+    ok();
+  } }; };
+IMAGERS.draw = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.text('그림', a.img ? '화면에서 보여 주세요' : ''); B.text(st.label || '한 줄 설명', a.text || ''); };
+
 IMAGERS.cards = function(B, st, id){
   var a = A(id), ans = a.ans || {}; B.sec(secTag(st), '나눔 카드');
   st.items.forEach(function(q, i){ B.text((i + 1) + '번 질문 · ' + q, ans[i] || ''); });
@@ -1116,7 +1139,7 @@ function doneStep(){ return { report: function(){}, render: function(v){
   shareBtn.addEventListener('click', function(){
     var cur = buildReport();
     if (canShare){
-      navigator.share({ title: '에스더 ' + CH.num + '장 활동 결과 - ' + S.name, text: cur.text }).then(function(){ msg.textContent = '공유창에서 카카오톡을 골라 진행자에게 보내 주세요.'; }, function(err){
+      navigator.share({ title: BK + ' ' + CH.num + '장 활동 결과 - ' + S.name, text: cur.text }).then(function(){ msg.textContent = '공유창에서 카카오톡을 골라 진행자에게 보내 주세요.'; }, function(err){
         if (err && err.name === 'AbortError') return;
         copyText(cur.text, function(ok){ msg.textContent = ok ? '공유를 열지 못해 결과를 복사했어요. 카톡에 붙여넣어 보내 주세요.' : '공유와 복사를 할 수 없어요. 아래 “결과 보기”의 글을 길게 눌러 복사해 주세요.'; });
       });
@@ -1147,7 +1170,7 @@ function doneStep(){ return { report: function(){}, render: function(v){
       var files = []; try { files = blobs.map(function(b, i){ return new File([b], imgName(i, blobs.length), { type: 'image/png' }); }); } catch (e) {}
       showPreview(blobs);
       if (files.length && navigator.share && navigator.canShare && navigator.canShare({ files: files })){
-        return navigator.share({ files: files, title: '에스더 ' + CH.num + '장 활동지 - ' + S.name }).then(function(){ msg.textContent = '공유창에서 카카오톡을 골라 진행자에게 보내 주세요.'; }, function(err){ if (!(err && err.name === 'AbortError')) { blobs.forEach(function(b, i){ downloadBlob(b, imgName(i, blobs.length)); }); msg.textContent = '공유를 열지 못해 이미지를 저장했어요. 카톡에서 사진으로 보내 주세요.'; } });
+        return navigator.share({ files: files, title: BK + ' ' + CH.num + '장 활동지 - ' + S.name }).then(function(){ msg.textContent = '공유창에서 카카오톡을 골라 진행자에게 보내 주세요.'; }, function(err){ if (!(err && err.name === 'AbortError')) { blobs.forEach(function(b, i){ downloadBlob(b, imgName(i, blobs.length)); }); msg.textContent = '공유를 열지 못해 이미지를 저장했어요. 카톡에서 사진으로 보내 주세요.'; } });
       }
       blobs.forEach(function(b, i){ setTimeout(function(){ downloadBlob(b, imgName(i, blobs.length)); }, i * 600); });
       msg.textContent = '이 기기는 이미지 공유를 지원하지 않아 저장했어요. 카톡에서 저장된 이미지를 보내 주세요.';
@@ -1160,7 +1183,7 @@ function doneStep(){ return { report: function(){}, render: function(v){
   var copyBtn = h('button', { class: 'btn blk', type: 'button', text: '결과 복사' });
   copyBtn.addEventListener('click', function(){ copyText(buildReport().text, function(ok){ sfx.pick(); msg.textContent = ok ? '복사했어요.' : '복사할 수 없어요. 아래 글을 길게 눌러 복사해 주세요.'; }); });
   var outro = CH.outro || {};
-  add(v, h('span', { class: 'tag', text: '에스더 ' + CH.num + '장 도입 활동 끝' }), h('h1', { text: '수고했어요!' }),
+  add(v, h('span', { class: 'tag', text: BK + ' ' + CH.num + '장 도입 활동 끝' }), h('h1', { text: '수고했어요!' }),
     h('p', { class: 'lead', text: outro.lead || '' }),
     parts.length ? h('div', { class: 'stats' }, parts) : null,
     outro.next ? h('div', { class: 'note' }, h('b', { text: '이어서 ' }), outro.next) : null,
@@ -1175,7 +1198,7 @@ function doneStep(){ return { report: function(){}, render: function(v){
 
 /* ================= 편집 화면 ================= */
 var LABEL = { title: '제목', sub: '부제', ref: '근거 구절', tabTitle: '상단 제목', hero: '첫 화면 카드', front: '앞면', frontSub: '앞면 설명', back: '뒷면', backSub: '뒷면 설명', steps: '활동', tagName: '활동 이름', lead: '안내문', items: '문항', q: '문제', a: '정답', why: '해설', options: '보기', other: '입력칸 안내', left: '왼쪽', right: '오른쪽', t: '설명', label: '이름표', placeholder: '입력 예시', faces: '표정', e: '이모지', outro: '마침', next: '다음 안내', lines: '빈칸 문장', pre: '앞 문장', post: '뒷 문장', bank: '낱말 상자', ans: '정답', fields: '입력칸', note: '참고', noteRef: '참고 구절', cards: '순서 카드', chips: '낱말', words: '낱말', c: '초성', fact: '해설' };
-var SKIP = { num: 1, theme: 1, type: 1, _edits: 1 };
+var SKIP = { num: 1, theme: 1, type: 1, _edits: 1, sizes: 1, book: 1 };
 var REFRE = /^\d{1,2}:\d{1,3}(?:[-–]\d{1,3})?(?:,\s?(?:\d{1,2}:)?\d{1,3}(?:[-–]\d{1,3})?)*$/;
 function leaves(o, path, out){
   Object.keys(o).forEach(function(k){
@@ -1232,8 +1255,8 @@ function openEditor(){
       if (old !== nw) edits.push({ path: p, old: old, 'new': nw });
     });
     var d = new Date(), stamp = d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
-    var name = 'ch' + CH.num + '-edit-' + pad2(d.getHours()) + pad2(d.getMinutes()) + '_' + stamp + '_claude-appcafemaker-dk.zip';
-    downloadBlob(makeZip('chapters/edits/ch' + CH.num + '.json', JSON.stringify({ num: CH.num, edits: edits }, null, 1)), name);
+    var name = SL + '-edit-' + pad2(d.getHours()) + pad2(d.getMinutes()) + '_' + stamp + '_claude-appcafemaker-dk.zip';
+    downloadBlob(makeZip('chapters/edits/' + SL + '.json', JSON.stringify({ num: CH.num, edits: edits }, null, 1)), name);
     msg.textContent = name + ' 저장. 배포 도구에서 이 zip을 올려 주세요. (“삭제하기”는 체크하지 않아요)';
   }
   var bar = h('div', { class: 'edbar' },
@@ -1269,7 +1292,15 @@ if (EDIT) $('.bar').appendChild(h('button', { class: 'ibtn', id: 'edit', type: '
   STEPS.push(doneStep());
 })();
 
+if (CH.__preview && CH.__preview.step) { S.me = 0; S.name = '미리보기'; S.step = Math.min(CH.__preview.step, STEPS.length - 1); }
 drawSnd(); applyFont(false); render(1);
+/* 글자별 크기: CH.sizes = { 글: 퍼센트 } */
+(function(){ var Z = CH.sizes || {}, keys = Object.keys(Z); if (!keys.length) return;
+  function fit(){ var w = document.createTreeWalker(document.body, 4), n, list = [];
+    while ((n = w.nextNode())) list.push(n);
+    list.forEach(function(n){ var e = n.parentNode, x = n.nodeValue.trim(); if (!x || e.getAttribute('data-sz')) return;
+      keys.some(function(k){ if (x !== k && !(k.length > 5 && x.indexOf(k) >= 0)) return false; e.setAttribute('data-sz', '1'); e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * Z[k] / 100 + 'px'; return true; }); }); }
+  new MutationObserver(fit).observe(document.body, { childList: true, subtree: true, characterData: true }); fit(); })();
 })();
 </script>
 </body>

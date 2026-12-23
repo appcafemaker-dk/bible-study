@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#2D1E4F">
 <link rel="icon" href="data:,">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.github.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>활동지 배포 도구</title>
+<title>v1.1 · 활동지 배포 도구</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--m:#3E2A6B;--md:#2D1E4F;--ml:#EDE7F7;--gold:#C99A1B;--ok:#2E8B57;--bad:#D64550;--ink:#1F2A30;--mute:#586A72;--line:#DCE3E6}
@@ -62,7 +62,7 @@ a{color:var(--m);font-weight:700}
 </style>
 </head>
 <body>
-<header><small>에스더 성경공부</small><h1>활동지 배포 도구</h1><p>압축 파일을 고르면 올릴 위치를 보여 주고, 확인하면 GitHub에 자동으로 올립니다.</p></header>
+<header><small>에스더 성경공부</small><h1>활동지 배포 도구 <small id="ver"></small></h1><p>압축 파일을 고르면 올릴 위치를 보여 주고, 확인하면 GitHub에 자동으로 올립니다.</p></header>
 <main>
 
 <section class="card" id="c1">
@@ -129,6 +129,7 @@ a{color:var(--m);font-weight:700}
 
 </main>
 <script>
+var TOOL_VERSION='1.1',TOOL_DATE='2026-12-23';document.getElementById('ver').textContent='v'+TOOL_VERSION+' ('+TOOL_DATE+')';
 (function(){
 'use strict';
 var DEFAULTS = { owner: 'appcafemaker-dk', repo: 'bible-study', branch: 'main' };
