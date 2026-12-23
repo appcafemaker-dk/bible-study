@@ -22,7 +22,7 @@ body{margin:0;background:var(--bg);color:var(--ink);line-height:1.6;word-break:k
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none}
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #app{min-height:100vh;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;max-width:620px;margin:0 auto;background:var(--bg);position:relative}
-@media (min-width:700px){body{background:#E3E8EA}#app{box-shadow:0 0 0 1px var(--line);min-height:100vh}.dock{left:50%;right:auto;width:620px;margin-left:-310px;border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+@media (min-width:700px){body{background:#E3E8EA}#app{box-shadow:0 0 0 1px var(--line);min-height:100vh}}
 
 .bar{position:-webkit-sticky;position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);
   padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
@@ -180,6 +180,28 @@ details{margin:0 0 14px}summary{font-weight:800;padding:8px 0;cursor:pointer}
   .view,.shake,.pulse,.wires path.draw{-webkit-animation-duration:.01ms!important;animation-duration:.01ms!important}
   .prog i,.mo,.node,.ox,.opt{transition-duration:.01ms!important}
 }
+.scene{background:#FFFBF0;border:2px dashed var(--m);border-radius:20px;padding:16px;text-align:center}
+.say{position:relative;background:#fff;border:2.5px solid var(--m);border-radius:22px;padding:14px;min-height:64px;font-weight:700;white-space:pre-wrap;word-break:break-all}
+.say:after{content:"";position:absolute;left:50%;bottom:-10px;width:16px;height:16px;margin-left:-8px;background:#fff;border-right:2.5px solid var(--m);border-bottom:2.5px solid var(--m);-webkit-transform:rotate(45deg);transform:rotate(45deg)}
+.bigface{font-size:4rem;line-height:1.2;margin-top:14px}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);grid-gap:6px;gap:6px}
+.fc{border:2.5px solid var(--line);border-radius:14px;background:#fff;padding:8px 2px;min-height:76px}
+.fc b{display:block;font-size:1.8rem;line-height:1.2}.fc span{display:block;font-size:.72rem;line-height:1.3;font-weight:700}
+.fc[aria-pressed=true]{border-color:var(--m);background:var(--ml)}
+@media (max-width:420px){.faces{grid-template-columns:repeat(3,1fr)}}
+.ed{position:fixed;top:0;right:0;bottom:0;left:0;z-index:80;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
+.ed .in{max-width:620px;margin:0 auto;padding:16px 14px 40px}
+.ed label{display:block;font-weight:800;font-size:.85rem;color:var(--mute);margin:10px 0 3px}
+.ed textarea{min-height:52px}
+.ed select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:#fff}
+.ed .err{border-color:var(--bad)}
+.edbar{position:-webkit-sticky;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}
+.edbar .btn{min-height:44px;padding:0 14px;margin:0 6px 6px 0}
+.edbar .btn.pri{-webkit-flex:none;flex:none}
+@media (min-width:700px){
+  .dock{background:transparent;border-top:0;padding-left:0;padding-right:0;pointer-events:none}
+  .dock .in{pointer-events:auto;background:rgba(255,255,255,.97);border:1px solid var(--line);border-bottom:0;padding:10px 14px}
+}
 </style>
 </head>
 <body>
@@ -205,6 +227,18 @@ details{margin:0 0 14px}summary{font-weight:800;padding:8px 0;cursor:pointer}
 (function(){
 'use strict';
 var CH = /*__DATA__*/{};
+
+/* ================= 편집 모드: 주소에 ?edit=1 ================= */
+var EDIT = /[?&]edit=1(&|$)/.test(location.search);
+var EDKEY = 'esther-ch' + CH.num + '-edit';
+var BASE = JSON.parse(JSON.stringify(CH));   /* 배포된 내용 */
+function pget(o, p){ for (var i = 0; i < p.length; i++){ if (o == null || !Object.prototype.hasOwnProperty.call(o, p[i])) return undefined; o = o[p[i]]; } return o; }
+function pset(o, p, v){ var cur = pget(o, p); if (cur === undefined || typeof cur !== typeof v || typeof v === 'object') return false; pget(o, p.slice(0, -1))[p[p.length - 1]] = v; return true; }
+if (EDIT) (function(){
+  var d = []; try { d = JSON.parse(localStorage.getItem(EDKEY) || '[]'); } catch (e) {}
+  d.forEach(function(x){ if (pget(CH, x.path) === x.base) pset(CH, x.path, x.value); });
+})();
+var SHOWN = JSON.parse(JSON.stringify(CH));  /* 지금 화면의 내용 */
 
 /* ================= helpers ================= */
 var $ = function(s, r){ return (r || document).querySelector(s); };
@@ -350,7 +384,7 @@ $('#snd').addEventListener('click', function(){
 });
 
 /* ================= state / engine ================= */
-var KEY = 'esther-ch' + CH.num + '-v1';
+var KEY = 'esther-ch' + CH.num + '-v1' + (EDIT ? '-preview' : '');
 function fresh(keep){ return { me: keep ? keep.me : null, name: keep ? keep.name : '', step: 0, ans: {} }; }
 var S = fresh();
 function A(id){ return S.ans[id] || (S.ans[id] = {}); }
@@ -400,7 +434,7 @@ function myIdx(n){ return S.me == null ? 0 : (S.me < n ? S.me : 0); }
 
 /* ---------- report helpers ---------- */
 function Rnew(){ return { sections: [], parts: [], tries: [] }; }
-var KINDS = {};
+var KINDS = {}, IMAGERS_BUBBLE;
 
 /* ================= start ================= */
 function startStep(){ return { report: function(){}, render: function(v){
@@ -735,14 +769,23 @@ KINDS.order = function(st, id){ return {
   } }; };
 
 /* ================= vote (한 가지 고르기) ================= */
+function voteText(st, a){
+  if (a.pick == null) return '';
+  return st.options[a.pick] + (st.other && a.pick === st.options.length - 1 && a.other ? ': ' + a.other : '');
+}
 KINDS.vote = function(st, id){ return {
-  report: function(R){ var a = A(id); R.sections.push({ title: st.title, lines: ['내 선택: ' + (a.pick != null ? st.options[a.pick] : '(선택 안 함)')] }); },
+  report: function(R){ var a = A(id); R.sections.push({ title: st.title, lines: ['내 선택: ' + (voteText(st, a) || '(선택 안 함)')] }); },
   render: function(v){
     var a = A(id), list = h('div'), info = h('div', { 'aria-live': 'polite' }), btns = [];
     function sel(i, quiet){
       a.pick = i; save();
       btns.forEach(function(b, j){ b.setAttribute('aria-pressed', String(j === i)); });
-      setKids(info, st.note ? h('div', { class: 'note', text: st.note }) : null); api.next(true);
+      var extra = null;
+      if (st.other && i === st.options.length - 1){
+        extra = h('input', { type: 'text', maxlength: '80', placeholder: st.other, 'aria-label': st.other, autocomplete: 'off', value: a.other || '' });
+        extra.addEventListener('input', function(){ a.other = extra.value; save(); });
+      }
+      setKids(info, extra, st.note ? h('div', { class: 'note', text: st.note }) : null); api.next(true);
       if (!quiet){ sfx.pick(); burstAt(btns[i], 10, .5); }
     }
     st.options.forEach(function(o, i){
@@ -752,6 +795,33 @@ KINDS.vote = function(st, id){ return {
     add(v, head('활동 ' + st._no + ' · ' + st.tagName, st.title, st.lead), list, info);
     if (a.pick != null) sel(a.pick, true); else api.next(false);
   } }; };
+
+/* ================= bubble (표정 고르기 + 말풍선) ================= */
+function faceText(st, a){ var f = a.face != null && st.faces[a.face]; return f ? f.e + ' ' + f.label : ''; }
+KINDS.bubble = function(st, id){ return {
+  report: function(R){ var a = A(id); R.sections.push({ title: st.title, lines: ['표정: ' + (faceText(st, a) || '(선택 안 함)'), st.label + ': ' + (a.text || '(작성 안 함)')] }); },
+  render: function(v){
+    var a = A(id), btns = [];
+    var say = h('div', { class: 'say', 'aria-hidden': 'true' }), big = h('div', { class: 'bigface', 'aria-hidden': 'true' });
+    var ta = h('textarea', { id: id + 'say', maxlength: String(st.maxlength || 100), placeholder: st.placeholder || '' });
+    var faces = h('div', { class: 'faces', role: 'group', 'aria-label': '에스더의 표정' });
+    function paint(){
+      btns.forEach(function(b, j){ b.setAttribute('aria-pressed', String(a.face === j)); });
+      big.textContent = a.face != null && st.faces[a.face] ? st.faces[a.face].e : '❔';
+      say.textContent = a.text || '…';
+      api.next(a.face != null);
+    }
+    st.faces.forEach(function(f, i){
+      var b = h('button', { class: 'fc', type: 'button', 'aria-pressed': 'false' }, h('b', { text: f.e }), h('span', { text: f.label }));
+      b.addEventListener('click', function(){ a.face = i; save(); sfx.pick(); paint(); burstAt(b, 12, .6); });
+      btns.push(b); faces.appendChild(b);
+    });
+    ta.value = a.text || ''; ta.addEventListener('input', function(){ a.text = ta.value; save(); say.textContent = a.text || '…'; });
+    add(v, head('활동 ' + st._no + ' · ' + st.tagName, st.title, st.lead), h('div', { class: 'scene' }, say, big),
+      h('label', { class: 'f', text: '표정 고르기' }), faces, h('label', { class: 'f', for: id + 'say', text: st.label }), ta);
+    paint();
+  } }; };
+IMAGERS_BUBBLE = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.text('에스더의 표정', faceText(st, a)); B.text(st.label, a.text || ''); };
 
 /* ================= spectrum ================= */
 KINDS.spectrum = function(st, id){ return {
@@ -1025,8 +1095,9 @@ IMAGERS.match = function(B, st, id){
   B.pairs(st.left.map(function(l, i){ return { l: l, r: d[i] !== undefined ? st.right[d[i]].t : '(연결 못함)', ok: d[i] !== undefined ? true : null }; }));
 };
 IMAGERS.order = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.text('내가 정한 순서' + (a.ok ? ' (정답)' : ''), (a.seq || []).map(function(i, p){ return (p + 1) + '. ' + st.cards[i]; }).join('\n')); };
-IMAGERS.vote = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.text('내 선택', a.pick != null ? st.options[a.pick] : ''); };
+IMAGERS.vote = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.text('내 선택', voteText(st, a)); };
 IMAGERS.spectrum = function(B, st, id){ var a = A(id); B.sec(secTag(st), st.tagName); B.scale({ title: st.title, pos: a.pick != null ? a.pick : null, left: st.left, right: st.right }); };
+IMAGERS.bubble = function(B, st, id){ IMAGERS_BUBBLE(B, st, id); };
 IMAGERS.cards = function(B, st, id){
   var a = A(id), ans = a.ans || {}; B.sec(secTag(st), '나눔 카드');
   st.items.forEach(function(q, i){ B.text((i + 1) + '번 질문 · ' + q, ans[i] || ''); });
@@ -1101,6 +1172,89 @@ function doneStep(){ return { report: function(){}, render: function(v){
   api.next(false); btnSkip.style.display = 'none'; btnNext.style.visibility = 'hidden';
   setTimeout(function(){ sfx.fan(); burst(innerWidth / 2, innerHeight * .35, 90, 1.4); burst(innerWidth * .2, innerHeight * .5, 40, 1); burst(innerWidth * .8, innerHeight * .5, 40, 1); }, 250);
 } }; }
+
+/* ================= 편집 화면 ================= */
+var LABEL = { title: '제목', sub: '부제', ref: '근거 구절', tabTitle: '상단 제목', hero: '첫 화면 카드', front: '앞면', frontSub: '앞면 설명', back: '뒷면', backSub: '뒷면 설명', steps: '활동', tagName: '활동 이름', lead: '안내문', items: '문항', q: '문제', a: '정답', why: '해설', options: '보기', other: '입력칸 안내', left: '왼쪽', right: '오른쪽', t: '설명', label: '이름표', placeholder: '입력 예시', faces: '표정', e: '이모지', outro: '마침', next: '다음 안내', lines: '빈칸 문장', pre: '앞 문장', post: '뒷 문장', bank: '낱말 상자', ans: '정답', fields: '입력칸', note: '참고', noteRef: '참고 구절', cards: '순서 카드', chips: '낱말', words: '낱말', c: '초성', fact: '해설' };
+var SKIP = { num: 1, theme: 1, type: 1, _edits: 1 };
+var REFRE = /^\d{1,2}:\d{1,3}(?:[-–]\d{1,3})?(?:,\s?(?:\d{1,2}:)?\d{1,3}(?:[-–]\d{1,3})?)*$/;
+function leaves(o, path, out){
+  Object.keys(o).forEach(function(k){
+    if (SKIP[k]) return;
+    var v = o[k], p = path.concat(Array.isArray(o) ? +k : k);
+    if (v && typeof v === 'object') leaves(v, p, out);
+    else if (typeof v === 'string' || typeof v === 'boolean') out.push(p);
+  });
+  return out;
+}
+function pathName(p){
+  return p.map(function(k, i){ if (typeof k === 'number') return String(k + 1); if (p[0] === 'steps' && i === 0) return '활동'; return LABEL[k] || k; }).join(' › ');
+}
+/* 무압축 zip 만들기 */
+function crc32(b){ var c = -1; for (var i = 0; i < b.length; i++){ c ^= b[i]; for (var k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; } return (c ^ -1) >>> 0; }
+function makeZip(name, text){
+  var enc = new TextEncoder(), n = enc.encode(name), d = enc.encode(text), crc = crc32(d), now = new Date();
+  var date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  function rec(size, fields){ var u = new Uint8Array(size), v = new DataView(u.buffer); fields.forEach(function(f){ if (f[0] === 2) v.setUint16(f[1], f[2], true); else v.setUint32(f[1], f[2], true); }); return u; }
+  var loc = rec(30, [[4,0,0x04034b50],[2,4,20],[2,6,0x800],[2,12,date],[4,14,crc],[4,18,d.length],[4,22,d.length],[2,26,n.length]]);
+  var cen = rec(46, [[4,0,0x02014b50],[2,4,20],[2,6,20],[2,8,0x800],[2,14,date],[4,16,crc],[4,20,d.length],[4,24,d.length],[2,28,n.length]]);
+  var off = 30 + n.length + d.length;
+  var end = rec(22, [[4,0,0x06054b50],[2,8,1],[2,10,1],[4,12,46 + n.length],[4,16,off]]);
+  return new Blob([loc, n, d, cen, n, end], { type: 'application/zip' });
+}
+function openEditor(){
+  var paths = leaves(SHOWN, [], []), ctrls = [], msg = h('p', { class: 'small', role: 'status', style: 'margin:0;min-height:1.6em' });
+  var box = h('div', { class: 'ed' }), inner = h('div', { class: 'in' });
+  function value(c){ return typeof c.was === 'boolean' ? c.el.value === 'true' : c.el.value; }
+  function collect(){
+    var draft = JSON.parse(JSON.stringify(SHOWN)), bad = [];
+    ctrls.forEach(function(c){
+      var v = value(c), k = c.path[c.path.length - 1]; c.el.classList.remove('err');
+      if ((typeof v === 'string' && !v.trim() && c.was !== '' && k !== 'post') || ((k === 'ref' || k === 'noteRef') && !REFRE.test(v))){ c.el.classList.add('err'); bad.push(c); }
+      pset(draft, c.path, v);
+    });
+    draft.steps.forEach(function(st, i){
+      if (st.type !== 'blanks') return;
+      st.ans.forEach(function(x, j){ if (st.bank.indexOf(x) < 0) ctrls.forEach(function(c){ if (c.path.join('.') === 'steps.' + i + '.ans.' + j){ c.el.classList.add('err'); bad.push(c); } }); });
+    });
+    if (bad.length){ Array.prototype.forEach.call(box.querySelectorAll('details'), function(d){ if (d.querySelector('.err')) d.open = true; }); msg.textContent = '빨간 칸을 확인해 주세요. (빈칸 불가 · 구절은 5:1 또는 5:3, 6 형식 · 빈칸 정답은 낱말 상자에 있어야 해요)'; bad[0].el.scrollIntoView({ block: 'center' }); return null; }
+    return draft;
+  }
+  function store(draft){
+    var list = paths.filter(function(p){ return pget(draft, p) !== pget(BASE, p); }).map(function(p){ return { path: p, base: pget(BASE, p), value: pget(draft, p) }; });
+    try { localStorage.setItem(EDKEY, JSON.stringify(list)); return true; } catch (e) { msg.textContent = '이 브라우저에는 저장할 수 없어요. “배포용 zip 받기”를 사용해 주세요.'; return false; }
+  }
+  function exportZip(){
+    var draft = collect(); if (!draft) return; store(draft);
+    var prev = {}; (BASE._edits || []).forEach(function(x){ prev[JSON.stringify(x.path)] = x.old; });
+    var edits = [];
+    paths.forEach(function(p){
+      var key = JSON.stringify(p), old = Object.prototype.hasOwnProperty.call(prev, key) ? prev[key] : pget(BASE, p), nw = pget(draft, p);
+      if (old !== nw) edits.push({ path: p, old: old, 'new': nw });
+    });
+    var d = new Date(), stamp = d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
+    var name = 'ch' + CH.num + '-edit-' + pad2(d.getHours()) + pad2(d.getMinutes()) + '_' + stamp + '_claude-appcafemaker-dk.zip';
+    downloadBlob(makeZip('chapters/edits/ch' + CH.num + '.json', JSON.stringify({ num: CH.num, edits: edits }, null, 1)), name);
+    msg.textContent = name + ' 저장. 배포 도구에서 이 zip을 올려 주세요. (“삭제하기”는 체크하지 않아요)';
+  }
+  var bar = h('div', { class: 'edbar' },
+    h('button', { class: 'btn', type: 'button', text: '임시 저장·미리보기', onclick: function(){ var d = collect(); if (d && store(d)) location.reload(); } }),
+    h('button', { class: 'btn pri', type: 'button', text: '배포용 zip 받기', style: 'margin-left:0', onclick: exportZip }),
+    h('button', { class: 'btn', type: 'button', text: '임시 저장 지우기', onclick: function(){ if (confirm('이 기기의 임시 수정 내용을 지울까요?')){ lsDel(EDKEY); location.reload(); } } }),
+    h('button', { class: 'btn', type: 'button', text: '닫기', onclick: function(){ document.body.removeChild(box); } }), msg);
+  add(inner, h('h2', { text: '글자 편집' }), h('p', { class: 'small', text: '고친 내용은 zip을 배포하기 전까지 이 기기에만 보여요.' }), bar);
+  var group = null, holder = inner;
+  paths.forEach(function(p, i){
+    var g = p[0] === 'steps' ? '활동 ' + (p[1] + 1) + ' · ' + (SHOWN.steps[p[1]].tagName || SHOWN.steps[p[1]].title) : p[0] === 'hero' ? '첫 화면 카드' : p[0] === 'outro' ? '마침 화면' : '기본 정보';
+    if (g !== group){ group = g; holder = h('details', { class: 'card' }, h('summary', { text: g })); inner.appendChild(holder); }
+    var was = pget(SHOWN, p), id = 'ed' + i, el;
+    if (typeof was === 'boolean') el = h('select', { id: id }, h('option', { value: 'true', text: 'O' }), h('option', { value: 'false', text: 'X' }));
+    else el = h('textarea', { id: id, rows: was.length > 30 ? '3' : '1' });
+    el.value = String(was); ctrls.push({ el: el, path: p, was: was });
+    add(holder, h('label', { for: id, text: pathName(p[0] === 'steps' ? p.slice(2) : p) }), el);
+  });
+  box.appendChild(inner); document.body.appendChild(box);
+}
+if (EDIT) $('.bar').appendChild(h('button', { class: 'ibtn', id: 'edit', type: 'button', text: '편집', onclick: openEditor }));
 
 /* ================= build steps from data ================= */
 (function(){

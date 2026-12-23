@@ -76,6 +76,8 @@ async function run() {
     try {
       // ---- 시작
       await overflow('start'); await shot('00_start'); await tapTargets('start');
+      const dockOff = await page.evaluate(() => { const a = document.querySelector('#app').getBoundingClientRect(); return ['#next', '.dock .in'].filter(q => { const r = document.querySelector(q).getBoundingClientRect(); return r.left < a.left - 1 || r.right > a.right + 1 || r.left < 0; }); });
+      if (dockOff.length) P(`${tag} 하단 버튼이 본문 밖에 있음: ${dockOff}`);
       if (variant === 'kakao') { const bb = await page.$$eval('.banner .btn', b => b.map(x => x.textContent)); bb.some(x => /다른 브라우저로 열기/.test(x)) ? log.push('  카카오 안내 배너: 다른 브라우저로 열기 버튼 표시') : P(`${tag} 카카오톡 배너에 외부 브라우저 버튼 없음`); }
       const disabled0 = await page.$eval('#next', b => b.disabled); if (!disabled0) P(`${tag} 이름·번호 없이 시작 버튼이 활성화됨`);
       await page.type('#uname', '  김민수  ');
@@ -144,7 +146,8 @@ async function run() {
           const items = await page.$$('#stage .opt'); const seq = st.ans.map((a, i) => [a, i]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
           for (const i of seq) { await items[i].click(); await sleep(80); }
           await sleep(300);
-        } else if (st.type === 'vote') { await visibleClick('#stage .opt', 0); }
+        } else if (st.type === 'vote') { await visibleClick('#stage .opt', st.other ? st.options.length - 1 : 0); if (st.other) await (await page.waitForSelector('#stage input[type=text]')).type('직접 적은 이유'); }
+        else if (st.type === 'bubble') { await visibleClick('#stage .fc', 2); await page.type('#stage textarea', '지금일까?'); await shot('bubble'); }
         else if (st.type === 'spectrum') { await visibleClick('#stage .sp', 3); await sleep(150); const m = await page.$('#stage .sp .me'); if (!m) P(`${tag} 스펙트럼 내 번호 표시 없음`); await shot('spectrum'); }
         else if (st.type === 'cards') {
           const first = await page.$eval('#stage .nc', c => c.classList.contains('open')); if (!first) P(`${tag} 나눔 카드 첫 카드가 펼쳐져 있지 않음`);

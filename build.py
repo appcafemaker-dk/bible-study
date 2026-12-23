@@ -32,7 +32,7 @@ THEME_LIGHT = {
     'teal': '#DDF1F3', 'crimson': '#FBE4E8', 'navy': '#E1EAF8', 'rose': '#FBE3EF', 'indigo': '#E9E5F8',
     'orange': '#FDEBD6', 'green': '#E0F3E7', 'plum': '#F2E3F7', 'purple': '#EDE7F7', 'gold': '#FFF1CC',
 }
-TYPES = ['write', 'lot', 'quiz', 'ox', 'blanks', 'match', 'order', 'vote', 'spectrum', 'cards']
+TYPES = ['write', 'lot', 'quiz', 'ox', 'blanks', 'match', 'order', 'vote', 'spectrum', 'cards', 'bubble']
 PERSON = ['#E0474C', '#F2A33A', '#34A56F', '#3B82D6', '#8B5CD6']
 LET = ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ']
 REF_RE = re.compile(r'^\d{1,2}:\d{1,3}(?:[-–]\d{1,3})?(?:,\s?(?:\d{1,2}:)?\d{1,3}(?:[-–]\d{1,3})?)*$')
@@ -144,6 +144,9 @@ def check_chapter(ch, fname):
                     E('%s %s 없음' % (p, k))
             if 'noteRef' in st and not REF_RE.match(st['noteRef']):
                 E('%s noteRef 형식 오류' % p)
+        elif t == 'bubble':
+            if not st.get('label') or len(st.get('faces', [])) < 2 or not all(f.get('e') and f.get('label') for f in st['faces']):
+                E('%s label/faces 오류' % p)
         elif t == 'cards':
             n = len(st.get('items', []))
             if n != 5:
@@ -168,8 +171,42 @@ def load_chapters():
         except Exception as e:
             print('ERROR %s: JSON 읽기 실패 - %s' % (os.path.basename(f), e))
             sys.exit(1)
+        apply_edits(ch, os.path.basename(f))
         chs[f] = ch
     return chs
+
+
+def apply_edits(ch, name):
+    """chapters/edits/chN.json (화면 편집 기능이 만든 수정본)을 장 데이터에 덮어쓴다.
+    원본 값이 그 사이 바뀐 항목은 건너뛰고 주의를 출력한다."""
+    p = os.path.join(ROOT, 'chapters', 'edits', name)
+    ch.pop('_edits', None)
+    if not os.path.exists(p):
+        return
+    try:
+        with open(p, encoding='utf-8') as fh:
+            edits = json.load(fh)['edits']
+        applied = []
+        for x in edits:
+            path, old, new = x['path'], x['old'], x['new']
+            if path[0] in ('guide', 'num') or type(old) is not type(new) or not isinstance(new, (str, bool)):
+                raise ValueError('허용하지 않는 수정: %r' % path)
+            try:
+                node = ch
+                for k in path[:-1]:
+                    node = node[k]
+                cur = node[path[-1]]
+            except (KeyError, IndexError, TypeError):
+                cur = None
+            if cur != old and cur != new:
+                print('주의 edits/%s: 원본이 바뀌어 건너뜀 %r' % (name, path))
+                continue
+            node[path[-1]] = new
+            applied.append(x)
+        ch['_edits'] = applied
+    except Exception as ex:
+        print('ERROR edits/%s: 수정본 읽기 실패 - %s' % (name, ex))
+        sys.exit(1)
 
 
 # ------------------------------------------------------------------ HTML 활동지
@@ -393,6 +430,9 @@ def print_sections(ch, for_guide=False):
                 e(st['title']), ''.join('<div>%d</div>' % i for i in range(1, 6)), e(st['left']), e(st['right']))
             if st.get('note'):
                 body += '<p class="note">%s%s</p>' % (('에스더 %s ' % e(st['noteRef'])) if st.get('noteRef') else '', e(st['note']))
+        elif t == 'bubble':
+            body = '<p>%s</p><div class="field"><b>%s</b>%s</div>' % (
+                ' &nbsp; '.join('□ %s %s' % (e(f['e']), e(f['label'])) for f in st['faces']), e(st['label']), '<div class="line"></div>' * 3)
         elif t == 'cards':
             for i, q in enumerate(st['items']):
                 c = PERSON[i % 5]
